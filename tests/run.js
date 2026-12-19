@@ -10,6 +10,7 @@ const T = createContext({
     gTeacher: { email: 'teacher@bp-school.ac.th', name: 'ครูวิทย์' },
     gPrang: { email: 'prang@bp-school.ac.th' },
     gTon: { email: 'ton@bp-school.ac.th' },
+    gPhum: { email: 'phum@bp-school.ac.th' },
     gOutsider: { email: 'someone@gmail.com' },
     gUnknownStudent: { email: 'nobody@bp-school.ac.th' }
   }
@@ -214,6 +215,117 @@ test('ออกรหัสใหม่แล้วเครื่องที�
   bad(T.call({ action: 'pHome', token: parentTok }), /Unauthorized/);
   if (newCode !== code) bad(T.call({ action: 'parentLogin', studentId: '669014', code }));
   ok(T.call({ action: 'parentLogin', studentId: '669014', code: newCode }));
+});
+
+
+console.log('เงินห้อง เงินออม และงานประจำตำแหน่ง');
+let phum, fundItem, rd1, rd2;
+const rowOf = (r, sid) => r.rows.find(x => x.studentId === sid);
+test('ครูตั้งเหรัญญิกและเหรัญญิกเข้าระบบได้', () => {
+  const s = ok(T.call({ action: 'studentsList', token: teacher })).students.find(x => x.studentId === '669015');
+  ok(T.call({ action: 'studentSave', token: teacher, student: Object.assign({}, s, { email: 'phum@bp-school.ac.th', position: 'treasurer' }) }));
+  phum = ok(T.call({ action: 'login', idToken: 'gPhum' })).token;
+  bad(T.call({ action: 'cRound', token: prang }), /เหรัญญิก/);
+  bad(T.call({ action: 'moneyItems', token: phum }), /ไม่มีสิทธิ์/);
+});
+test('ตั้งรายการเก็บเงินและตรวจข้อมูล', () => {
+  fundItem = ok(T.call({ action: 'moneyItemSave', token: teacher, item: { name: 'เงินห้อง', amount: 20, kind: 'monthly', dest: 'fund' } })).item;
+  ok(T.call({ action: 'moneyItemSave', token: teacher, item: { name: 'ค่าทัศนศึกษา', amount: 300, kind: 'once', dest: 'forward', allowPartial: true } }));
+  bad(T.call({ action: 'moneyItemSave', token: teacher, item: { name: 'x', amount: -5 } }), /ไม่ถูกต้อง/);
+  bad(T.call({ action: 'moneyItemSave', token: teacher, item: { name: '', amount: 5 } }), /ชื่อรายการ/);
+  assert.strictEqual(ok(T.call({ action: 'moneyItems', token: teacher })).items.length, 2);
+});
+test('เปิดรอบเก็บเงิน ปรับยอดต่อรอบได้ และเปิดซ้อนไม่ได้', () => {
+  const items = ok(T.call({ action: 'moneyItems', token: teacher })).items;
+  const trip = items.find(i => i.name === 'ค่าทัศนศึกษา');
+  rd1 = ok(T.call({ action: 'moneyRoundOpen', token: teacher, date: '2026-12-18', items: [{ itemId: fundItem.itemId, amount: 25 }, { itemId: trip.itemId }] })).round;
+  assert.strictEqual(rd1.items[0].amount, 25);
+  assert.strictEqual(fundItem.amount, 20);
+  bad(T.call({ action: 'moneyRoundOpen', token: teacher, items: [] }), /ยังเปิดอยู่/);
+  rd1.tripId = trip.itemId;
+});
+test('เหรัญญิกรับเงินเงินห้อง เงินออมไม่เท่ากัน และจ่ายเป็นงวด', () => {
+  const t = (action, extra) => T.call(Object.assign({ action, token: phum }, extra));
+  const view = ok(t('cRound'));
+  assert.strictEqual(view.round.roundId, rd1.roundId);
+  ok(t('cPay', { roundId: rd1.roundId, entries: [
+    { itemId: 'savings', studentId: '669012', amount: 50 }, { itemId: 'savings', studentId: '669014', amount: 20 },
+    { itemId: fundItem.itemId, studentId: '669012', amount: 25 }, { itemId: fundItem.itemId, studentId: '669014', amount: 25 },
+    { itemId: rd1.tripId, studentId: '669012', amount: 100 }
+  ] }));
+  const r = ok(t('cRound', { roundId: rd1.roundId }));
+  assert.strictEqual(r.totals.savings, 70);
+  assert.strictEqual(r.totals.fund, 50);
+  assert.strictEqual(r.totals.forward, 100);
+  assert.strictEqual(rowOf(r, '669012').items[rd1.tripId].balance, 200);
+  // เงินห้องจ่ายเป็นงวดไม่ได้ ต้องเต็มจำนวน; จ่ายเกินไม่ได้
+  bad(t('cPay', { roundId: rd1.roundId, entries: [{ itemId: fundItem.itemId, studentId: '669015', amount: 10 }] }), /เต็มจำนวน/);
+  bad(t('cPay', { roundId: rd1.roundId, entries: [{ itemId: rd1.tripId, studentId: '669015', amount: 301 }] }), /เกิน/);
+  // ไม่ฝาก = ยอด 0 ล้างค่าเดิม
+  ok(t('cPay', { roundId: rd1.roundId, entries: [{ itemId: 'savings', studentId: '669014', amount: 0 }] }));
+  assert.strictEqual(ok(t('cRound', { roundId: rd1.roundId })).totals.savings, 50);
+});
+test('นักเรียนทั่วไปบันทึกเงินหรือปิดรอบไม่ได้', () => {
+  bad(T.call({ action: 'cPay', token: prang, roundId: rd1.roundId, entries: [{ itemId: 'savings', studentId: '669014', amount: 5 }] }), /เหรัญญิก/);
+  bad(T.call({ action: 'cClose', token: ton, roundId: rd1.roundId, depositAmount: 50 }), /เหรัญญิก/);
+});
+test('ปิดรอบพร้อมใบนำฝาก แล้วแก้ยอดไม่ได้ ครูตรวจรับหรือส่งกลับ', () => {
+  const c = ok(T.call({ action: 'cClose', token: phum, roundId: rd1.roundId, depositAmount: 50, slips: [{ name: 'slip.jpg', dataUrl: IMG }] }));
+  assert.strictEqual(c.round.status, 'closed');
+  assert.strictEqual(c.round.depositSlip.length, 1);
+  bad(T.call({ action: 'cPay', token: phum, roundId: rd1.roundId, entries: [{ itemId: 'savings', studentId: '669012', amount: 60 }] }), /ปิดแล้ว/);
+  // ใบนำฝากเปิดได้เฉพาะเหรัญญิกกับครู
+  ok(T.call({ action: 'file', token: phum, fileId: c.round.depositSlip[0] }));
+  ok(T.call({ action: 'file', token: teacher, fileId: c.round.depositSlip[0] }));
+  bad(T.call({ action: 'file', token: prang, fileId: c.round.depositSlip[0] }), /ไม่มีสิทธิ์/);
+  bad(T.call({ action: 'moneyReview', token: teacher, roundId: rd1.roundId, decision: 'return' }), /เหตุผล/);
+  assert.strictEqual(ok(T.call({ action: 'moneyReview', token: teacher, roundId: rd1.roundId, decision: 'return', note: 'ยอดไม่ตรงสมุด' })).round.status, 'open');
+  ok(T.call({ action: 'cClose', token: phum, roundId: rd1.roundId, depositAmount: 50 }));
+  assert.strictEqual(ok(T.call({ action: 'moneyReview', token: teacher, roundId: rd1.roundId, decision: 'approve' })).round.status, 'reviewed');
+});
+test('รอบถัดไป: ยอดค้างยกมา เงินออมเท่าเดิม และจ่ายงวดที่ 2', () => {
+  rd2 = ok(T.call({ action: 'moneyRoundOpen', token: teacher, date: '2026-12-25', items: [{ itemId: rd1.tripId }] })).round;
+  const r = ok(T.call({ action: 'moneyRound', token: teacher, roundId: rd2.roundId }));
+  const a = rowOf(r, '669012');
+  assert.strictEqual(a.savingsPrev, 50);
+  assert.strictEqual(a.items[rd1.tripId].carry, 200);
+  assert.strictEqual(a.items[rd1.tripId].due, 500);
+  ok(T.call({ action: 'cPay', token: phum, roundId: rd2.roundId, entries: [{ itemId: rd1.tripId, studentId: '669012', amount: 150 }] }));
+  assert.strictEqual(rowOf(ok(T.call({ action: 'moneyRound', token: teacher, roundId: rd2.roundId })), '669012').items[rd1.tripId].balance, 350);
+});
+test('ประวัติรายคน: นักเรียนเห็นของตัวเอง ผู้ปกครองเห็นของลูก', () => {
+  const l = ok(T.call({ action: 'sMoney', token: ton }));
+  assert.strictEqual(l.savingsTotal, 50);
+  const trip = l.items.find(i => i.name === 'ค่าทัศนศึกษา');
+  assert.strictEqual(trip.paid, 250);
+  assert.strictEqual(trip.balance, 350);
+  assert.strictEqual(trip.rows.length, 2);
+  assert.strictEqual(ok(T.call({ action: 'moneyStudent', token: teacher, studentId: '669012' })).owed, l.owed);
+  const code = ok(T.call({ action: 'parentCodeIssue', token: teacher, studentId: '669012' })).code;
+  const pt = ok(T.call({ action: 'parentLogin', studentId: '669012', code })).token;
+  assert.strictEqual(ok(T.call({ action: 'pMoney', token: pt })).student.studentId, '669012');
+  assert.ok(ok(T.call({ action: 'moneyOverview', token: teacher })).owing.length >= 1);
+});
+test('งานประจำตำแหน่ง: ตั้งงาน รายงาน และสิทธิ์ตามตำแหน่ง', () => {
+  T.setNow(Date.parse('2026-12-19T10:00:00+07:00'));      // วันเสาร์ จึงใช้งานแบบรายวันทุกวัน
+  const duty = ok(T.call({ action: 'dutySave', token: teacher, duty: { title: 'นับเงินห้อง', position: 'treasurer', freq: 'daily', days: [1, 2, 3, 4, 5, 6, 7], kind: 'number' } })).duty;
+  const photoDuty = ok(T.call({ action: 'dutySave', token: teacher, duty: { title: 'ถ่ายรูปห้องสะอาด', position: 'work', freq: 'weekly', days: [5], kind: 'photo' } })).duty;
+  bad(T.call({ action: 'dutySave', token: teacher, duty: { title: 'x', position: 'king', freq: 'daily', days: [1] } }), /ตำแหน่ง/);
+  const mine = ok(T.call({ action: 'sDuties', token: phum })).duties;
+  assert.deepStrictEqual(mine.map(d => d.title), ['นับเงินห้อง']);
+  assert.strictEqual(mine[0].dueToday, true);
+  bad(T.call({ action: 'sDutyReport', token: phum, dutyId: duty.dutyId, value: 'abc' }), /ตัวเลข/);
+  ok(T.call({ action: 'sDutyReport', token: phum, dutyId: duty.dutyId, value: '120' }));
+  ok(T.call({ action: 'sDutyReport', token: phum, dutyId: duty.dutyId, value: '150' }));
+  bad(T.call({ action: 'sDutyReport', token: phum, dutyId: duty.dutyId, value: '1', date: '2026-12-10' }), /ย้อนหลัง/);
+  bad(T.call({ action: 'sDutyReport', token: prang, dutyId: duty.dutyId, value: '1' }), /ตำแหน่ง/);
+  bad(T.call({ action: 'sDutyReport', token: phum, dutyId: photoDuty.dutyId }), /ตำแหน่ง/);
+  const w = ok(T.call({ action: 'dutiesList', token: teacher }));
+  assert.strictEqual(w.reports.length, 1);
+  assert.strictEqual(w.reports[0].value, '150');
+  assert.strictEqual(w.from, '2026-12-14');
+  assert.strictEqual(w.defs.find(d => d.dutyId === duty.dutyId).expected.length, 2);   // นับตั้งแต่วันที่สร้างงาน (19 และ 20)
+  assert.strictEqual(ok(T.call({ action: 'dutyDelete', token: teacher, dutyId: duty.dutyId })).deleted, 1);
 });
 
 console.log('ภาพรวมและอายุ session');

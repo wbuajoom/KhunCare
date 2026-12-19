@@ -122,6 +122,50 @@ function __demoSeed(DOMAIN, NOTE_JPG) {
   });
   db_update('Subjects', 'subjectId', by('ค31102').subjectId, { linkSentAt: kc_iso(), linkOpenedAt: kc_iso(), linkOpenCount: 3 });
   db_update('Subjects', 'subjectId', by('ว30202').subjectId, { linkSentAt: kc_iso() });
+
+  // ── เงินห้อง เงินออม และงานประจำตำแหน่ง ──
+  const fund = call('moneyItemSave', { item: { name: 'เงินห้อง', amount: 20, kind: 'monthly', dest: 'fund' } }).item;
+  const trip = call('moneyItemSave', { item: { name: 'ค่าทัศนศึกษา', amount: 300, kind: 'once', dest: 'forward', allowPartial: true } }).item;
+  call('moneyItemSave', { item: { name: 'ค่าถ่ายเอกสารกลางภาค', amount: 15, kind: 'once', dest: 'fund' } });
+  DB_CACHE_ = {};
+  const mint = handle({ action: 'login', idToken: 'gMint' }).token;
+  const treas = function (action, body) { DB_CACHE_ = {}; const r = handle(Object.assign({ action: action, token: mint }, body)); if (!r.ok) throw new Error(action + ': ' + r.error); return r; };
+  const r1 = call('moneyRoundOpen', { date: plus(today, -7), items: [{ itemId: fund.itemId }, { itemId: trip.itemId }] }).round;
+  const sv1 = [50, 20, 30, 50, 0, 100, 20, 50, 30, 0, 20, 50];
+  const e1 = [];
+  ids.forEach(function (sid, i) {
+    if (sv1[i]) e1.push({ itemId: 'savings', studentId: sid, amount: sv1[i] });
+    if (i !== 3 && i !== 8) e1.push({ itemId: fund.itemId, studentId: sid, amount: 20 });
+    if (i % 3 === 0) e1.push({ itemId: trip.itemId, studentId: sid, amount: i % 2 ? 300 : 100 });
+  });
+  treas('cPay', { roundId: r1.roundId, entries: e1 });
+  const sum1 = sv1.reduce(function (a, b) { return a + b; }, 0);
+  treas('cClose', { roundId: r1.roundId, depositAmount: sum1, depositDate: plus(today, -6), slips: img });
+  call('moneyReview', { roundId: r1.roundId, decision: 'approve', note: 'ตรงกับสมุดบัญชี' });
+  const r2 = call('moneyRoundOpen', { date: today, items: [{ itemId: fund.itemId }, { itemId: trip.itemId }] }).round;
+  treas('cPay', { roundId: r2.roundId, entries: [
+    { itemId: 'savings', studentId: '669012', amount: 50 }, { itemId: 'savings', studentId: '669013', amount: 20 },
+    { itemId: 'savings', studentId: '669014', amount: 20 }, { itemId: fund.itemId, studentId: '669012', amount: 20 },
+    { itemId: fund.itemId, studentId: '669014', amount: 20 }, { itemId: trip.itemId, studentId: '669012', amount: 200 }
+  ] });
+
+  const duty = function (d) { return call('dutySave', { duty: d }).duty; };
+  const allDays = [1, 2, 3, 4, 5];
+  const dCount = duty({ title: 'นับเงินห้องและสรุปยอด', position: 'treasurer', freq: 'weekly', days: [5], kind: 'number', note: 'นับเงินสดที่เก็บได้ในสัปดาห์นี้' });
+  const dClean = duty({ title: 'ตรวจความสะอาดห้องก่อนกลับบ้าน', position: 'work', freq: 'daily', days: allDays, kind: 'photo', dueTime: '15:30' });
+  const dLate = duty({ title: 'บันทึกคนมาสาย', position: 'discipline', freq: 'daily', days: allDays, kind: 'text', dueTime: '08:30' });
+  duty({ title: 'เตรียมกิจกรรมโฮมรูม', position: 'activity', freq: 'weekly', days: [1], kind: 'check' });
+  duty({ title: 'สรุปการบ้านที่ค้างส่ง', position: 'academic', freq: 'weekly', days: [5], kind: 'text' });
+  DB_CACHE_ = {};
+  [['gMint', dCount, { value: '1240', note: 'นับรวมแล้วตรงกับสมุด' }]].forEach(function (x) {
+    DB_CACHE_ = {}; const t = handle({ action: 'login', idToken: x[0] }).token;
+    handle(Object.assign({ action: 'sDutyReport', token: t, dutyId: x[1].dutyId }, x[2]));
+  });
+  const jay = handle({ action: 'login', idToken: 'gJay' }).token;
+  const boss = handle({ action: 'login', idToken: 'gBoss' }).token;
+  DB_CACHE_ = {};
+  handle({ action: 'sDutyReport', token: jay, dutyId: dClean.dutyId, note: 'กวาดห้องและเช็ดกระดานแล้ว', photos: img });
+  handle({ action: 'sDutyReport', token: boss, dutyId: dLate.dutyId, note: 'วันนี้ไม่มีคนมาสาย' });
   // ไม่ให้ session ที่ใช้สร้างข้อมูลค้างอยู่
   db_delete('Sessions', function () { return true; });
 }

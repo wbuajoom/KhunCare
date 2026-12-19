@@ -1,6 +1,6 @@
 // Parent.gs — หน้าของผู้ปกครอง (เห็นเฉพาะข้อมูลของลูกตัวเอง)
 
-const PARENT_ACTIONS = ['pHome', 'pHomework', 'pDay', 'file'];
+const PARENT_ACTIONS = ['pHome', 'pHomework', 'pDay', 'pMoney', 'file'];
 
 function parentApi(action, body, user) {
   const term = kc_term(body);
@@ -12,6 +12,7 @@ function parentApi(action, body, user) {
       return { ok: true, term: term, homework: items, summary: hw_summary_(items) };
     }
     case 'pDay': return { ok: true, date: s_date_(body.date), periods: tt_day_(term, s_date_(body.date), sid) };
+    case 'pMoney': return m_student_(sid);
     case 'file': return hw_file_(body.fileId, { kind: 'parent', studentId: sid });
   }
   return { ok: false, error: 'Unknown action' };

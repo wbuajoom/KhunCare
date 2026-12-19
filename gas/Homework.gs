@@ -276,6 +276,13 @@ function hw_file_(fileId, viewer) {
       }
     }
   }
+  if (!allowed && viewer.kind === 'student') {
+    // ใบนำฝากเปิดได้เฉพาะเหรัญญิก รูปรายงานงานเปิดได้เฉพาะผู้รายงานหรือคนถือตำแหน่งเดียวกัน
+    const rd = db_where('Rounds', function (r) { return String(r.depositSlip || '').split(',').indexOf(fileId) >= 0; })[0];
+    if (rd) allowed = (viewer.positions || []).indexOf('treasurer') >= 0;
+    const dr = db_where('DutyReports', function (r) { return String(r.photoIds || '').split(',').indexOf(fileId) >= 0; })[0];
+    if (dr) allowed = String(dr.studentId) === String(viewer.studentId);
+  }
   if (!allowed) fail('ไม่มีสิทธิ์เปิดไฟล์นี้');
   const blob = DriveApp.getFileById(fileId).getBlob();
   return { ok: true, name: blob.getName(), dataUrl: 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(blob.getBytes()) };

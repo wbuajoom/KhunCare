@@ -1,6 +1,7 @@
 // Student.gs — หน้าบ้านของนักเรียน และงานของหัวหน้าห้อง (ตัวแทนบันทึกการบ้านรายวัน)
 
-const STUDENT_ACTIONS = ['sHome', 'sDay', 'sHomework', 'sSubmit', 'sProfile', 'repDay', 'repSave', 'repDelete', 'file'];
+const STUDENT_ACTIONS = ['sHome', 'sDay', 'sHomework', 'sSubmit', 'sProfile', 'repDay', 'repSave', 'repDelete',
+  'sMoney', 'sDuties', 'sDutyReport', 'cRound', 'cPay', 'cClose', 'file'];
 
 function studentApi(action, body, user) {
   const term = kc_term(body);
@@ -17,7 +18,13 @@ function studentApi(action, body, user) {
     case 'repDay': s_needRep_(user); return { ok: true, date: s_date_(body.date), periods: tt_day_(term, s_date_(body.date), null) };
     case 'repSave': s_needRep_(user); return { ok: true, homework: hw_save_(body, { kind: 'rep', name: user.nickname || user.name, studentId: sid }) };
     case 'repDelete': s_needRep_(user); return s_repDelete_(sid, String(body.hwId || ''));
-    case 'file': return hw_file_(body.fileId, { kind: 'student', studentId: sid });
+    case 'sMoney': return m_student_(sid);
+    case 'sDuties': return d_studentList_(user);
+    case 'sDutyReport': return { ok: true, report: d_report_(user, body) };
+    case 'cRound': m_needTreasurer_(user); return body.roundId ? m_roundGet_(String(body.roundId)) : m_treasurerRound_();
+    case 'cPay': m_needTreasurer_(user); return m_payMany_(String(body.roundId || ''), body.entries, 'เหรัญญิก ' + (user.nickname || user.name));
+    case 'cClose': m_needTreasurer_(user); return m_close_(body, 'เหรัญญิก ' + (user.nickname || user.name));
+    case 'file': return hw_file_(body.fileId, { kind: 'student', studentId: sid, positions: user.positions || [] });
   }
   return { ok: false, error: 'Unknown action' };
 }

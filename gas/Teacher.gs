@@ -7,6 +7,8 @@ const TEACHER_ACTIONS = [
   'subjectsList', 'subjectSave', 'subjectLinkIssue', 'subjectLinkSent',
   'timetableGet', 'timetableSave', 'periodsSave',
   'homeworkList', 'homeworkSave', 'homeworkStatus', 'homeworkDelete', 'homeworkRoster', 'homeworkReview',
+  'moneyItems', 'moneyItemSave', 'moneyItemDelete', 'moneyRounds', 'moneyRoundOpen', 'moneyRound', 'moneyPay', 'moneyClose', 'moneyReview', 'moneyStudent', 'moneyOverview',
+  'dutiesList', 'dutySave', 'dutyDelete',
   'file'
 ];
 
@@ -40,6 +42,20 @@ function teacherApi(action, body, user) {
     });
     case 'homeworkRoster': return t_roster_(String(body.hwId || ''));
     case 'homeworkReview': return { ok: true, result: hw_review_(String(body.hwId), String(body.studentId), String(body.decision), body.note, actor) };
+    case 'moneyItems': return m_itemsList_();
+    case 'moneyItemSave': return { ok: true, item: m_itemSave_(body.item || {}) };
+    case 'moneyItemDelete': return m_itemDelete_(String(body.itemId || ''));
+    case 'moneyRounds': return m_roundsList_();
+    case 'moneyRoundOpen': return { ok: true, round: m_roundOpen_(body, user) };
+    case 'moneyRound': return m_roundGet_(String(body.roundId || ''));
+    case 'moneyPay': return m_payMany_(String(body.roundId || ''), body.entries, 'teacher');
+    case 'moneyClose': return m_close_(body, 'teacher');
+    case 'moneyReview': return m_review_(String(body.roundId || ''), String(body.decision || ''), body.note);
+    case 'moneyStudent': return m_student_(body.studentId);
+    case 'moneyOverview': return m_overview_();
+    case 'dutiesList': return d_teacherList_(body);
+    case 'dutySave': return { ok: true, duty: d_save_(body.duty || {}) };
+    case 'dutyDelete': return d_delete_(String(body.dutyId || ''));
     case 'file': return hw_file_(body.fileId, { kind: 'teacher' });
   }
   return { ok: false, error: 'Unknown action' };

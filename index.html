@@ -127,7 +127,7 @@
     google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'th', width: 300 });
   }
   function demoButtons() {
-    $('#gbtn').innerHTML = '<div class="stack" style="width:100%"><button class="btn block" data-as="gTeacher">ทดลองเป็นครูที่ปรึกษา</button><button class="btn block" data-as="gTon">ทดลองเป็นหัวหน้าห้อง (ต้น)</button><button class="btn block" data-as="gPrang">ทดลองเป็นนักเรียน (ปราง)</button></div>';
+    $('#gbtn').innerHTML = '<div class="stack" style="width:100%"><button class="btn block" data-as="gTeacher">ทดลองเป็นครูที่ปรึกษา</button><button class="btn block" data-as="gTon">ทดลองเป็นหัวหน้าห้อง (ต้น)</button><button class="btn block" data-as="gMint">ทดลองเป็นเหรัญญิก (มิ้นท์)</button><button class="btn block" data-as="gPrang">ทดลองเป็นนักเรียน (ปราง)</button></div>';
     $('#gNote').textContent = 'โหมดทดลอง: ข้อมูลอยู่ในเครื่องนี้เท่านั้น ผู้ปกครองใช้เลข 669014 รหัส 123456';
     KC.$$('[data-as]').forEach(function (b) {
       b.onclick = function () { KC.busy(b, function () { return KC.api('login', { idToken: b.dataset.as, token: '' }); }).then(go, function () {}); };

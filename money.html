@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<script src="kc-money.js"></script>
+<title>คุณแคร์ — เงินห้องและเงินออม</title>
+<style>@media(max-width:760px){.sel-mode>.grid3{display:none}}</style>
+</head>
+<body>
+<main class="wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('teacher');
+KC.teacherNav('money');
+var E = KC.esc, B = KC.baht, app = KC.$('#app');
+var S = { tab: 'rounds', rounds: [], items: [], students: [], overview: null, sel: '', ledger: null, detail: '' };
+
+function load() {
+  return Promise.all([KC.api('moneyRounds'), KC.api('moneyItems'), KC.api('studentsList'), KC.api('moneyOverview')]).then(function (r) {
+    S.rounds = r[0].rounds; S.items = r[1].items; S.students = r[2].students; S.overview = r[3]; KC.setTerm(r[2].term);
+    if (!S.detail) { var cur = S.rounds.filter(function (x) { return x.status !== 'reviewed'; })[0]; S.detail = cur ? cur.roundId : ''; }
+    render();
+  }).catch(function (e) { KC.fail(app, e); });
+}
+
+function render() {
+  var h = '<div class="between"><div><h1>เงินห้องและเงินออม</h1><div class="small muted">ตั้งรายการเก็บก่อนทุกรอบ เหรัญญิกจดรับเงินในมือถือ ครูตรวจรับยอดนำฝาก</div></div></div>';
+  h += '<div class="seg" style="max-width:520px">' + [['rounds', 'รอบเก็บเงิน'], ['items', 'รายการเก็บ'], ['people', 'รายคน']].map(function (t) {
+    return '<button data-tab="' + t[0] + '"' + (S.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>';
+  h += '<div id="body" class="stack"></div>';
+  app.innerHTML = h;
+  KC.$$('[data-tab]').forEach(function (b) { b.onclick = function () { S.tab = b.dataset.tab; render(); }; });
+  ({ rounds: roundsTab, items: itemsTab, people: peopleTab })[S.tab](KC.$('#body'));
+}
+
+// ── รอบเก็บเงิน ──
+function roundsTab(el) {
+  var openRound = S.rounds.filter(function (r) { return r.status === 'open'; })[0];
+  var h = '<div class="card"><div class="between"><div><b>' + (openRound ? 'มีรอบที่กำลังเก็บอยู่' : 'ยังไม่มีรอบที่กำลังเก็บ') + '</b><div class="t2">' + (openRound ? 'เก็บวันที่ ' + E(KC.fmtDate(openRound.date, true)) : 'เปิดรอบใหม่เพื่อเลือกรายการและยอดของสัปดาห์นี้') + '</div></div>' +
+    (openRound ? '' : '<button class="btn primary" id="newRound">เปิดรอบเก็บเงิน</button>') + '</div></div>';
+  h += '<div class="card flush"><div class="card-h"><b>ประวัติรอบ</b></div><div class="list">' + (S.rounds.length ? S.rounds.map(function (r) {
+    var st = KC.ROUND_STATUS[r.status];
+    return '<button class="item" data-r="' + E(r.roundId) + '" style="padding:12px 16px;border:none;background:' + (r.roundId === S.detail ? '#eff6ff' : '#fff') + ';width:100%;text-align:left"><div class="grow"><div class="t1">' + E(KC.fmtDate(r.date, true)) + '</div><div class="t2">ออม ' + B(r.totals.savings) + ' · เงินห้อง ' + B(r.totals.fund) + ' · ส่งต่อ ' + B(r.totals.forward) + '</div></div><span class="chip ' + st[1] + '">' + st[0] + '</span></button>';
+  }).join('') : '<div class="empty">ยังไม่เคยเก็บเงิน</div>') + '</div></div><div id="detail"></div>';
+  el.innerHTML = h;
+  var nb = KC.$('#newRound'); if (nb) nb.onclick = newRound;
+  KC.$$('[data-r]').forEach(function (b) { b.onclick = function () { S.detail = b.dataset.r; render(); }; });
+  if (S.detail) showRound(S.detail);
+}
+
+function showRound(id) {
+  KC.api('moneyRound', { roundId: id }).then(function (v) {
+    KC.collect(KC.$('#detail'), {
+      act: { pay: 'moneyPay', close: 'moneyClose' },
+      onClosed: function () { load(); },
+      extra: function (v) {
+        if (v.round.status !== 'closed') return v.round.status === 'reviewed' ? '<div class="banner info">ตรวจรับแล้ว ' + E(KC.fmtDate(v.round.reviewedAt)) + (v.round.reviewNote ? ' · ' + E(v.round.reviewNote) : '') + '</div>' : '';
+        return '<div class="card stack"><b>ตรวจรับรอบนี้</b><input class="in" id="rn" placeholder="หมายเหตุ (ต้องกรอกถ้าส่งกลับ)" maxlength="300"><div class="grid2"><button class="btn danger" id="ret">ส่งกลับให้แก้</button><button class="btn primary" id="appr">ตรวจรับ</button></div></div>';
+      },
+      after: function (v) {
+        var a = KC.$('#appr'); if (!a) return;
+        var go = function (btn, decision) { KC.busy(btn, function () { return KC.api('moneyReview', { roundId: v.round.roundId, decision: decision, note: KC.$('#rn').value }); }, decision === 'approve' ? 'ตรวจรับแล้ว' : 'ส่งกลับให้เหรัญญิกแล้ว').then(load, function () {}); };
+        a.onclick = function () { go(a, 'approve'); };
+        KC.$('#ret').onclick = function () { go(KC.$('#ret'), 'return'); };
+      }
+    }, v);
+  }, function (e) { KC.fail(KC.$('#detail'), e); });
+}
+
+function newRound() {
+  var act = S.items.filter(function (i) { return i.active; });
+  KC.modal('<h2>เปิดรอบเก็บเงิน</h2><label class="small muted">วันที่เก็บ</label><input class="in" type="date" id="d" value="' + KC.today() + '">' +
+    '<div class="banner info small">เงินออมเปิดให้กรอกทุกรอบอยู่แล้ว (แต่ละคนฝากไม่เท่ากัน) เลือกเฉพาะรายการอื่นที่จะเก็บรอบนี้</div>' +
+    (act.length ? act.map(function (i) { return '<div class="row" style="flex-wrap:nowrap"><label class="row grow" style="flex-wrap:nowrap;gap:8px"><input type="checkbox" data-i="' + E(i.itemId) + '"' + (i.kind === 'weekly' ? ' checked' : '') + '><span>' + E(i.name) + '<div class="t2">' + (i.dest === 'forward' ? 'เงินส่งต่อ' : 'เงินห้อง') + (i.allowPartial ? ' · จ่ายเป็นงวดได้' : '') + '</div></span></label><input class="in" style="width:96px" type="number" min="0" data-a="' + E(i.itemId) + '" value="' + i.amount + '"></div>'; }).join('') : '<div class="empty">ยังไม่มีรายการเก็บ เพิ่มได้ที่แท็บ “รายการเก็บ”</div>') +
+    '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">เปิดรอบ</button></div>', function (m, close) {
+    KC.$('#go', m).onclick = function () {
+      var items = KC.$$('[data-i]', m).filter(function (c) { return c.checked; }).map(function (c) { return { itemId: c.dataset.i, amount: Number(KC.$('[data-a="' + c.dataset.i + '"]', m).value) }; });
+      KC.busy(KC.$('#go', m), function () { return KC.api('moneyRoundOpen', { date: KC.$('#d', m).value, items: items }); }, 'เปิดรอบแล้ว').then(function (r) { close(); S.detail = r.round.roundId; load(); }, function () {});
+    };
+  });
+}
+
+// ── รายการเก็บ ──
+function itemsTab(el) {
+  var h = '<div class="between"><div class="small muted">รายการเป็นแม่แบบ ปรับยอดได้ทุกครั้งตอนเปิดรอบ</div><button class="btn primary" id="add">+ เพิ่มรายการ</button></div><div class="card flush list">';
+  h += S.items.length ? S.items.map(function (i) {
+    return '<div class="item" style="padding:12px 16px"><div class="grow"><div class="t1">' + E(i.name) + (i.active ? '' : ' <span class="chip grey">ปิดใช้</span>') + '</div><div class="t2">' + B(i.amount) + ' · ' + ({ weekly: 'ทุกสัปดาห์', monthly: 'รายเดือน', once: 'ครั้งเดียว' })[i.kind] + ' · ' + (i.dest === 'forward' ? 'เงินส่งต่อ' : 'เงินห้อง') + (i.allowPartial ? ' · จ่ายเป็นงวดได้' : '') + (i.audience === 'selected' ? ' · เฉพาะ ' + i.studentIds.length + ' คน' : '') + '</div></div><button class="btn sm" data-e="' + E(i.itemId) + '">แก้ไข</button></div>';
+  }).join('') : '<div class="empty">ยังไม่มีรายการ เช่น เงินห้อง 20 บาท/เดือน, ค่าทัศนศึกษา</div>';
+  el.innerHTML = h + '</div><div class="card small muted">เงินออมไม่ต้องตั้งรายการ ระบบมีให้ทุกรอบ</div>';
+  KC.$('#add').onclick = function () { editItem({ name: '', amount: 20, kind: 'monthly', dest: 'fund', audience: 'all', studentIds: [], active: true }); };
+  KC.$$('[data-e]').forEach(function (b) { b.onclick = function () { editItem(S.items.filter(function (i) { return i.itemId === b.dataset.e; })[0]); }; });
+}
+
+function editItem(it) {
+  KC.modal('<h2>' + (it.itemId ? 'แก้ไขรายการ' : 'เพิ่มรายการเก็บเงิน') + '</h2>' +
+    '<label class="small muted">ชื่อรายการ</label><input class="in" id="n" maxlength="60" value="' + E(it.name) + '" placeholder="เช่น เงินห้อง">' +
+    '<label class="small muted">ยอดต่อคน (บาท)</label><input class="in" id="a" type="number" min="0" value="' + it.amount + '">' +
+    '<label class="small muted">เก็บเมื่อไร</label><select class="in" id="k">' + [['weekly', 'ทุกสัปดาห์'], ['monthly', 'รายเดือน'], ['once', 'ครั้งเดียว']].map(function (o) { return '<option value="' + o[0] + '"' + (it.kind === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+    '<label class="small muted">เงินนี้เป็นของ</label><select class="in" id="dst"><option value="fund"' + (it.dest === 'fund' ? ' selected' : '') + '>เงินห้อง (เข้ากองกลางของห้อง)</option><option value="forward"' + (it.dest === 'forward' ? ' selected' : '') + '>เงินส่งต่อ (เก็บแทนฝ่ายอื่น เช่น ค่าทัศนศึกษา)</option></select>' +
+    '<label class="row" style="flex-wrap:nowrap;gap:8px"><input type="checkbox" id="p"' + (it.allowPartial ? ' checked' : '') + '>จ่ายเป็นงวดได้</label>' +
+    '<label class="small muted">ใครต้องจ่าย</label><select class="in" id="au"><option value="all"' + (it.audience === 'all' ? ' selected' : '') + '>ทุกคน</option><option value="selected"' + (it.audience === 'selected' ? ' selected' : '') + '>เลือกเฉพาะบางคน</option></select>' +
+    '<div id="who" class="card" style="max-height:200px;overflow:auto;display:' + (it.audience === 'selected' ? 'block' : 'none') + '">' + S.students.map(function (s) { return '<label class="row" style="flex-wrap:nowrap;gap:8px;padding:4px 0"><input type="checkbox" data-s="' + E(s.studentId) + '"' + (it.studentIds.indexOf(s.studentId) >= 0 ? ' checked' : '') + '>' + E(s.no + ' ' + (s.nickname || s.name)) + '</label>'; }).join('') + '</div>' +
+    '<label class="row" style="flex-wrap:nowrap;gap:8px"><input type="checkbox" id="on"' + (it.active ? ' checked' : '') + '>เปิดใช้รายการนี้</label>' +
+    '<div class="row" style="justify-content:space-between"><div>' + (it.itemId ? '<button class="btn danger" id="del">ลบ</button>' : '') + '</div><div class="row"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="sv">บันทึก</button></div></div>', function (m, close) {
+    KC.$('#au', m).onchange = function () { KC.$('#who', m).style.display = this.value === 'selected' ? 'block' : 'none'; };
+    KC.$('#sv', m).onclick = function () {
+      var item = { itemId: it.itemId, name: KC.$('#n', m).value, amount: Number(KC.$('#a', m).value), kind: KC.$('#k', m).value, dest: KC.$('#dst', m).value, allowPartial: KC.$('#p', m).checked,
+        audience: KC.$('#au', m).value, studentIds: KC.$$('[data-s]', m).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.s; }), active: KC.$('#on', m).checked };
+      KC.busy(KC.$('#sv', m), function () { return KC.api('moneyItemSave', { item: item }); }, 'บันทึกแล้ว').then(function () { close(); load(); }, function () {});
+    };
+    var d = KC.$('#del', m);
+    if (d) d.onclick = function () { if (confirm('ลบรายการนี้? ถ้าเคยใช้เก็บเงินแล้ว ระบบจะปิดใช้แทน')) KC.busy(d, function () { return KC.api('moneyItemDelete', { itemId: it.itemId }); }, 'เรียบร้อย').then(function () { close(); load(); }, function () {}); };
+  });
+}
+
+// ── รายคน ──
+function peopleTab(el) {
+  var o = S.overview;
+  var h = '<div class="grid3"><div class="kpi"><div class="small muted">เงินออมที่เก็บได้รวม</div><b style="color:#1d4ed8">' + B(o.totals.savings) + '</b></div><div class="kpi"><div class="small muted">เงินห้องรวม</div><b>' + B(o.totals.fund) + '</b></div><div class="kpi"><div class="small muted">เงินส่งต่อรวม</div><b>' + B(o.totals.forward) + '</b></div></div>';
+  h += '<div class="cols' + (S.sel ? ' has-sel' : '') + '"><div class="main card flush"><div class="card-h"><b>นักเรียน</b><span class="chip ' + (o.owing.length ? 'bad' : 'ok') + '">' + (o.owing.length ? 'ค้างจ่าย ' + o.owing.length + ' คน' : 'ไม่มีใครค้าง') + '</span></div><div class="list">' + S.students.map(function (s) {
+    var ow = o.owing.filter(function (x) { return x.studentId === s.studentId; })[0];
+    return '<button class="item' + (S.sel === s.studentId ? ' sel' : '') + '" data-p="' + E(s.studentId) + '" style="padding:10px 16px;border:none;background:' + (S.sel === s.studentId ? '#eff6ff' : '#fff') + ';width:100%;text-align:left"><span class="avatar">' + E(s.no) + '</span><div class="grow"><div class="t1">' + E(s.nickname || s.name) + '</div><div class="t2">' + E(s.name) + '</div></div>' + (ow ? '<span class="chip bad">ค้าง ' + B(ow.owed) + '</span>' : '') + '</button>';
+  }).join('') + '</div></div><div class="side detail" id="pane">' + (S.sel ? '' : '<div class="card empty">เลือกนักเรียนเพื่อดูประวัติการจ่ายเงิน</div>') + '</div></div>';
+  el.innerHTML = h; el.classList.toggle('sel-mode', !!S.sel);
+  KC.$$('[data-p]').forEach(function (b) { b.onclick = function () { S.sel = b.dataset.p; peopleTab(el); }; });
+  if (S.sel) KC.api('moneyStudent', { studentId: S.sel }).then(function (d) {
+    var pane = KC.$('#pane'); pane.innerHTML = '<div class="card"><h2>' + E(d.student.name) + '</h2><div class="t2">เลขที่ ' + E(d.student.no) + '</div></div><div class="stack" style="margin-top:12px">' + KC.ledger(d) + '</div>';
+    KC.backBar(pane, function () { S.sel = ''; peopleTab(el); });
+  }, function (e) { KC.toast(e.message, true); });
+}
+load();
+</script>
+</body>
+</html>

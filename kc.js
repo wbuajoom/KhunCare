@@ -171,7 +171,7 @@
   /* ── แถบเมนู ── */
   KC.teacherNav = function (active) {
     var items = [['dashboard', 'ภาพรวม'], ['timetable', 'ตารางเรียน'], ['homework', 'สมุดการบ้าน'],
-      ['students', 'นักเรียน &amp; ผู้ปกครอง'], ['links', 'ลิงก์ครูผู้สอน'], ['settings', 'ตั้งค่า']];
+      ['students', 'นักเรียน &amp; ผู้ปกครอง'], ['money', 'เงินห้อง'], ['duties', 'งานตำแหน่ง'], ['links', 'ลิงก์ครูผู้สอน'], ['settings', 'ตั้งค่า']];
     var h = '<header class="topbar"><a class="brand" href="dashboard.html">' + LOGO + 'คุณแคร์</a><nav class="tabs" aria-label="เมนูหลัก">';
     items.forEach(function (it) {
       h += '<a href="' + it[0] + '.html"' + (it[0] === active ? ' class="on" aria-current="page"' : '') + '>' + it[1] + '</a>';
@@ -194,7 +194,7 @@
     document.getElementById('kcMore').onclick = function () {
       var row = function (href, t, sub) { return '<a class="item" href="' + href + '" style="padding:12px 4px"><div class="grow"><div class="t1">' + t + '</div><div class="t2">' + sub + '</div></div>' + KC.icon('chev') + '</a>'; };
       KC.modal('<h2>เมนูเพิ่มเติม</h2><div class="list" style="margin:8px 0">' +
-        row('links.html', 'ลิงก์ครูผู้สอน', 'คัดลอกและส่งลิงก์ให้ครูแต่ละวิชา') + row('settings.html', 'ตั้งค่า', 'ชื่อห้อง ภาคเรียน และเวลาคาบ') +
+        row('money.html', 'เงินห้องและเงินออม', 'เปิดรอบเก็บเงิน ตรวจยอดนำฝาก ดูประวัติรายคน') + row('duties.html', 'งานประจำตำแหน่ง', 'กำหนดงานและดูรายงานของตัวแทนห้อง') + row('links.html', 'ลิงก์ครูผู้สอน', 'คัดลอกและส่งลิงก์ให้ครูแต่ละวิชา') + row('settings.html', 'ตั้งค่า', 'ชื่อห้อง ภาคเรียน และเวลาคาบ') +
         '</div><button class="btn danger block" onclick="KC.logout()">ออกจากระบบ</button><button class="btn block" data-close style="margin-top:8px">ปิด</button>', function () {});
     };
   }

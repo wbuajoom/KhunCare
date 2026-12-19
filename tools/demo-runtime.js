@@ -92,6 +92,9 @@
   var GOOGLE = {
     gTeacher: { email: 'teacher@' + DOMAIN, name: 'ครูวิทย์ (ทดลอง)' },
     gTon: { email: 'ton@' + DOMAIN },
+    gJay: { email: 'jay@' + DOMAIN },
+    gBoss: { email: 'boss@' + DOMAIN },
+    gMint: { email: 'mint@' + DOMAIN },
     gPrang: { email: 'prang@' + DOMAIN }
   };
 

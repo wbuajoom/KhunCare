@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — งานประจำตำแหน่ง</title>
+</head>
+<body>
+<main class="wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('teacher');
+KC.teacherNav('duties');
+var E = KC.esc, app = KC.$('#app');
+var S = { from: '', data: null };
+var KIND = { check: 'ติ๊กว่าทำแล้ว', number: 'กรอกตัวเลข', text: 'เขียนรายงาน', photo: 'ถ่ายรูป' };
+var FREQ = { daily: 'ทุกวัน', weekly: 'ทุกสัปดาห์', once: 'ครั้งเดียว' };
+
+function load() {
+  return KC.api('dutiesList', { from: S.from }).then(function (d) { S.data = d; S.from = d.from; render(); }).catch(function (e) { KC.fail(app, e); });
+}
+function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+function render() {
+  var d = S.data;
+  var h = '<div class="between"><div><h1>งานประจำตำแหน่ง</h1><div class="small muted">กำหนดงานให้แต่ละตำแหน่ง นักเรียนที่ถือตำแหน่งนั้นรายงานในมือถือ</div></div><button class="btn primary" id="add">+ เพิ่มงาน</button></div>';
+  h += '<div class="row" style="justify-content:space-between"><button class="btn sm" id="prev">‹ สัปดาห์ก่อน</button><b>' + E(KC.fmtDate(d.from)) + ' – ' + E(KC.fmtDate(d.to)) + '</b><button class="btn sm" id="next">สัปดาห์ถัดไป ›</button></div>';
+  if (!d.defs.length) h += '<div class="card empty">ยังไม่มีงาน เช่น เหรัญญิก: นับเงินห้องทุกศุกร์ · การงาน: ถ่ายรูปห้องสะอาดทุกวัน</div>';
+  d.defs.forEach(function (x) { h += card(x); });
+  app.innerHTML = h;
+  KC.$('#add').onclick = function () { edit({ title: '', position: 'treasurer', freq: 'weekly', days: [5], kind: 'check', active: true }); };
+  KC.$('#prev').onclick = function () { S.from = addDays(S.from, -7); load(); };
+  KC.$('#next').onclick = function () { S.from = addDays(S.from, 7); load(); };
+  KC.$$('[data-e]').forEach(function (b) { b.onclick = function () { edit(d.defs.filter(function (x) { return x.dutyId === b.dataset.e; })[0]); }; });
+  KC.$$('[data-ph]').forEach(function (b) { b.onclick = function () { KC.openFile(b.dataset.ph); }; });
+}
+
+function card(x) {
+  var d = S.data, pos = KC.POSITIONS[x.position];
+  var reps = d.reports.filter(function (r) { return r.dutyId === x.dutyId; });
+  var h = '<div class="card stack"><div class="between"><div><b>' + E(x.title) + '</b>' + (x.active ? '' : ' <span class="chip grey">ปิดใช้</span>') + '<div class="t2">' + E(pos.label) + (x.holders.length ? ' · ' + E(x.holders.map(function (s) { return s.nickname || s.name; }).join(', ')) : ' · <span style="color:#b91c1c">ยังไม่มีใครถือตำแหน่งนี้</span>') + '</div><div class="t2">' + FREQ[x.freq] + (x.freq === 'once' ? ' ' + E(KC.fmtDate(x.dueDate)) : ' · ' + x.days.map(function (n) { return KC.TH_DAYS[n].replace('วัน', ''); }).join(' ')) + (x.dueTime ? ' ก่อน ' + E(x.dueTime) : '') + ' · ' + KIND[x.kind] + '</div></div><button class="btn sm" data-e="' + E(x.dutyId) + '">แก้ไข</button></div>';
+  h += '<div class="grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">';
+  for (var i = 0; i < 7; i++) {
+    var date = addDays(d.from, i), due = x.expected.indexOf(date) >= 0, r = reps.filter(function (q) { return q.date === date; })[0];
+    var state = r ? (r.value === 'notdone' ? ['✗', '#fef2f2', '#b91c1c'] : ['✓', '#ecfdf5', '#15803d']) : due ? (date < d.today ? ['ขาด', '#fef2f2', '#b91c1c'] : ['รอ', '#f1f5f9', '#64748b']) : ['', '#fff', '#cbd5e1'];
+    h += '<div style="border:1px solid #e2e8f0;border-radius:8px;padding:4px 0;background:' + state[1] + ';color:' + state[2] + '"><div style="font-size:11px">' + KC.TH_DAYS[i + 1].slice(0, 3) + '</div><b style="font-size:13px">' + (state[0] || '–') + '</b></div>';
+  }
+  h += '</div>';
+  var last = reps.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 3);
+  if (last.length) h += '<div class="list">' + last.map(function (r) {
+    return '<div class="item small" style="padding:8px 0"><div class="grow"><b>' + E(r.studentName) + '</b> · ' + E(KC.fmtDate(r.date, true)) + (x.kind === 'number' ? ' · <b>' + E(r.value) + '</b>' : '') + (x.kind === 'check' ? (r.value === 'notdone' ? ' · ยังไม่ได้ทำ' : ' · ทำแล้ว') : '') + (r.note ? '<div class="t2">' + E(r.note) + '</div>' : '') + '</div>' + r.photoIds.map(function (f, i) { return '<button class="btn sm" data-ph="' + E(f) + '">รูป ' + (i + 1) + '</button>'; }).join('') + '</div>';
+  }).join('') + '</div>';
+  return h + '</div>';
+}
+
+function edit(x) {
+  var posOpts = Object.keys(KC.POSITIONS).map(function (k) { return '<option value="' + k + '"' + (x.position === k ? ' selected' : '') + '>' + E(KC.POSITIONS[k].label) + '</option>'; }).join('');
+  KC.modal('<h2>' + (x.dutyId ? 'แก้ไขงาน' : 'เพิ่มงานประจำตำแหน่ง') + '</h2>' +
+    '<label class="small muted">ชื่องาน</label><input class="in" id="t" maxlength="80" value="' + E(x.title) + '" placeholder="เช่น นับเงินห้องและสรุปยอด">' +
+    '<label class="small muted">ตำแหน่งที่รับผิดชอบ</label><select class="in" id="p">' + posOpts + '</select>' +
+    '<label class="small muted">ความถี่</label><div class="seg" id="f">' + Object.keys(FREQ).map(function (k) { return '<button type="button" data-f="' + k + '"' + (x.freq === k ? ' class="on"' : '') + '>' + FREQ[k] + '</button>'; }).join('') + '</div>' +
+    '<div id="dys"><label class="small muted">วันที่ต้องรายงาน</label><div class="row" style="gap:6px">' + [1, 2, 3, 4, 5, 6, 7].map(function (n) { return '<label class="chip grey" style="min-height:36px;padding:0 12px;gap:6px"><input type="checkbox" data-d="' + n + '"' + (x.days.indexOf(n) >= 0 ? ' checked' : '') + '>' + KC.TH_DAYS[n].replace('วัน', '').slice(0, 4) + '</label>'; }).join('') + '</div></div>' +
+    '<div id="once"><label class="small muted">วันที่กำหนด</label><input class="in" type="date" id="dd" value="' + E(x.dueDate || '') + '"></div>' +
+    '<label class="small muted">รายงานก่อนเวลา (ไม่บังคับ)</label><input class="in" type="time" id="tm" value="' + E(x.dueTime || '') + '">' +
+    '<label class="small muted">รูปแบบรายงาน</label><select class="in" id="k">' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '"' + (x.kind === k ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select>' +
+    '<label class="small muted">รายละเอียดงาน</label><textarea class="in" id="n" maxlength="300">' + E(x.note || '') + '</textarea>' +
+    '<label class="row" style="flex-wrap:nowrap;gap:8px"><input type="checkbox" id="on"' + (x.active ? ' checked' : '') + '>เปิดใช้งานนี้</label>' +
+    '<div class="row" style="justify-content:space-between"><div>' + (x.dutyId ? '<button class="btn danger" id="del">ลบ</button>' : '') + '</div><div class="row"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="sv">บันทึก</button></div></div>', function (m, close) {
+    var freq = x.freq;
+    function sync() { KC.$('#dys', m).style.display = freq === 'once' ? 'none' : 'block'; KC.$('#once', m).style.display = freq === 'once' ? 'block' : 'none'; KC.$$('[data-f]', m).forEach(function (b) { b.classList.toggle('on', b.dataset.f === freq); }); }
+    KC.$$('[data-f]', m).forEach(function (b) { b.onclick = function () { freq = b.dataset.f; if (freq === 'daily') KC.$$('[data-d]', m).forEach(function (c) { c.checked = true; }); sync(); }; });
+    sync();
+    KC.$('#sv', m).onclick = function () {
+      var duty = { dutyId: x.dutyId, title: KC.$('#t', m).value, position: KC.$('#p', m).value, freq: freq, dueDate: KC.$('#dd', m).value, dueTime: KC.$('#tm', m).value, kind: KC.$('#k', m).value, note: KC.$('#n', m).value, active: KC.$('#on', m).checked,
+        days: KC.$$('[data-d]', m).filter(function (c) { return c.checked; }).map(function (c) { return Number(c.dataset.d); }) };
+      KC.busy(KC.$('#sv', m), function () { return KC.api('dutySave', { duty: duty }); }, 'บันทึกแล้ว').then(function () { close(); load(); }, function () {});
+    };
+    var d = KC.$('#del', m);
+    if (d) d.onclick = function () { if (confirm('ลบงานนี้และรายงานที่เคยส่งทั้งหมด?')) KC.busy(d, function () { return KC.api('dutyDelete', { dutyId: x.dutyId }); }, 'ลบแล้ว').then(function () { close(); load(); }, function () {}); };
+  });
+}
+load();
+</script>
+</body>
+</html>

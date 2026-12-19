@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<script src="kc-money.js"></script>
+<title>คุณแคร์ — เก็บเงินห้อง</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-more');
+var E = KC.esc, B = KC.baht, app = KC.$('#app');
+function load() {
+  KC.api('cRound').then(function (v) {
+    if (!v.round) {
+      app.innerHTML = '<div class="card empty">ยังไม่มีรอบเก็บเงิน<div class="t2" style="margin-top:6px">ครูที่ปรึกษาจะเปิดรอบและตั้งรายการเก็บให้ก่อนวันเก็บเงิน</div></div>' + hist(v.history);
+      return;
+    }
+    app.innerHTML = '<div id="c"></div>';
+    KC.collect(KC.$('#c'), { act: { get: 'cRound', pay: 'cPay', close: 'cClose' }, onClosed: function () { setTimeout(load, 300); },
+      extra: function (x) { return x.round.status === 'closed' ? '<div class="banner info">ส่งยอดให้ครูแล้ว รอครูตรวจรับ</div>' : ''; } }, v);
+  }).catch(function (e) { KC.fail(app, e); });
+}
+function hist(list) {
+  if (!list || !list.length) return '';
+  return '<div class="small muted" style="font-weight:600;margin:4px 4px -4px">รอบที่ผ่านมา</div><div class="card flush list">' + list.map(function (r) {
+    var st = KC.ROUND_STATUS[r.status];
+    return '<div class="item" style="padding:12px 14px"><div class="grow"><div class="t1">' + E(KC.fmtDate(r.date, true)) + '</div><div class="t2">ออม ' + B(r.totals.savings) + ' · เงินห้อง ' + B(r.totals.fund) + '</div></div><span class="chip ' + st[1] + '">' + st[0] + '</span></div>';
+  }).join('') + '</div>';
+}
+load();
+</script>
+</body>
+</html>

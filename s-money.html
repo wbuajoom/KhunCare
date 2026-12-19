@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<script src="kc-money.js"></script>
+<title>คุณแคร์ — เงินของฉัน</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-more');
+var app = KC.$('#app');
+KC.api('sMoney').then(function (d) { app.innerHTML = '<div class="stack">' + KC.ledger(d) + '</div>'; }).catch(function (e) { KC.fail(app, e); });
+</script>
+</body>
+</html>

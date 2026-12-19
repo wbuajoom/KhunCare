@@ -17,6 +17,12 @@ const DB_SCHEMA = {
   Submissions:  ['subId', 'hwId', 'studentId', 'method', 'note', 'fileIds', 'submittedAt', 'status',
                  'reviewedAt', 'reviewNote'],
   Signoffs:     ['hwId', 'signerName', 'signedAt', 'signatureFileId'],
+  MoneyItems:   ['itemId', 'name', 'amount', 'kind', 'dest', 'allowPartial', 'audience', 'studentIds', 'note', 'active', 'createdAt'],
+  Rounds:       ['roundId', 'date', 'status', 'items', 'openedAt', 'closedAt', 'depositAmount', 'depositDate', 'depositSlip',
+                 'depositNote', 'closedBy', 'reviewedAt', 'reviewNote'],
+  Payments:     ['payId', 'roundId', 'itemId', 'studentId', 'amount', 'paidAt', 'recordedBy'],
+  DutyDefs:     ['dutyId', 'title', 'position', 'freq', 'days', 'dueDate', 'dueTime', 'kind', 'note', 'active', 'createdAt'],
+  DutyReports:  ['reportId', 'dutyId', 'date', 'studentId', 'studentName', 'value', 'note', 'photoIds', 'reportedAt'],
   Sessions:     ['sessionHash', 'role', 'subject', 'device', 'createdAt', 'lastUsedAt', 'expiresAt', 'revokedAt']
 };
 

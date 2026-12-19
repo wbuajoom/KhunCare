@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — งานประจำตำแหน่ง</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-more');
+var E = KC.esc, app = KC.$('#app');
+var KIND = { check: 'ติ๊กว่าทำแล้ว', number: 'กรอกตัวเลข', text: 'เขียนรายงาน', photo: 'ถ่ายรูป' };
+function load() {
+  KC.api('sDuties').then(function (d) {
+    if (!d.duties.length) { app.innerHTML = '<div class="card empty">ยังไม่มีงานประจำตำแหน่งของคุณ<div class="t2" style="margin-top:6px">ครูที่ปรึกษาจะกำหนดงานให้แต่ละตำแหน่ง</div></div>'; return; }
+    app.innerHTML = '<h1>งานของฉัน</h1>' + d.duties.map(function (x) {
+      var r = x.reportToday;
+      return '<div class="card stack"><div class="between"><div><b>' + E(x.title) + '</b><div class="t2">' + E(x.positionLabel) + (x.dueTime ? ' · ก่อน ' + E(x.dueTime) : '') + ' · ' + KIND[x.kind] + '</div></div>' +
+        (r ? '<span class="chip ok">รายงานแล้ววันนี้</span>' : x.dueToday ? '<span class="chip warn">ถึงกำหนดวันนี้</span>' : '<span class="chip grey">ไม่ต้องรายงานวันนี้</span>') + '</div>' +
+        (x.note ? '<div class="small muted">' + E(x.note) + '</div>' : '') +
+        (r ? '<div class="small">' + summary(x, r) + '</div>' : '') +
+        '<button class="btn ' + (r ? '' : 'primary') + ' block" data-r="' + E(x.dutyId) + '">' + (r ? 'แก้รายงานวันนี้' : 'รายงานงานนี้') + '</button>' +
+        (x.recent.length ? '<div class="list">' + x.recent.map(function (q) { return '<div class="item small" style="padding:6px 0"><div class="grow">' + E(KC.fmtDate(q.date, true)) + '</div><div class="muted">' + E(summary(x, q).replace(/<[^>]+>/g, '')) + '</div></div>'; }).join('') + '</div>' : '') + '</div>';
+    }).join('');
+    KC.$$('[data-r]').forEach(function (b) { b.onclick = function () { form(d.duties.filter(function (x) { return x.dutyId === b.dataset.r; })[0]); }; });
+  }).catch(function (e) { KC.fail(app, e); });
+}
+function summary(x, r) {
+  if (x.kind === 'check') return r.value === 'notdone' ? 'ยังไม่ได้ทำ' : 'ทำแล้ว';
+  if (x.kind === 'number') return 'ตัวเลข ' + E(r.value);
+  return E(r.note || (r.photoIds.length + ' รูป'));
+}
+function form(x) {
+  var r = x.reportToday || {}, files = [];
+  var h = '<h2>' + E(x.title) + '</h2><div class="t2">' + E(KC.fmtDate(KC.today(), true)) + '</div>';
+  if (x.kind === 'check') h += '<div class="seg" id="ck"><button type="button" data-v="done" class="' + (r.value !== 'notdone' ? 'on' : '') + '">ทำแล้ว</button><button type="button" data-v="notdone" class="' + (r.value === 'notdone' ? 'on' : '') + '">ยังไม่ได้ทำ</button></div>';
+  if (x.kind === 'number') h += '<input class="in" id="v" type="number" inputmode="decimal" min="0" placeholder="ตัวเลข" value="' + E(r.value || '') + '">';
+  h += '<textarea class="in" id="n" maxlength="500" placeholder="' + (x.kind === 'text' ? 'เขียนรายงาน' : 'หมายเหตุ (ถ้ามี)') + '">' + E(r.note || '') + '</textarea>';
+  if (x.kind === 'photo') h += '<div class="row" id="th"></div><label class="btn soft block">ถ่าย/เลือกรูป<input class="sr-only" type="file" id="pk" accept="image/*" capture="environment" multiple></label>' + (r.photoIds && r.photoIds.length ? '<div class="t2">มีรูปเดิม ' + r.photoIds.length + ' รูป รูปใหม่จะเพิ่มต่อท้าย</div>' : '');
+  h += '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">ส่งรายงาน</button></div>';
+  KC.modal(h, function (m, close) {
+    var val = r.value === 'notdone' ? 'notdone' : 'done';
+    KC.$$('#ck button', m).forEach(function (b) { b.onclick = function () { val = b.dataset.v; KC.$$('#ck button', m).forEach(function (c) { c.classList.toggle('on', c === b); }); }; });
+    var pk = KC.$('#pk', m);
+    if (pk) pk.onchange = function (e) {
+      Promise.all(Array.prototype.slice.call(e.target.files).slice(0, 4 - files.length).map(function (f) { return KC.readFile(f, 1600); })).then(function (rs) { files = files.concat(rs); KC.$('#th', m).innerHTML = files.map(function (f) { return '<span class="chip info">' + E(f.name.slice(0, 16)) + '</span>'; }).join(''); }, function (er) { KC.toast(er.message, true); });
+    };
+    KC.$('#go', m).onclick = function () {
+      var body = { dutyId: x.dutyId, note: KC.$('#n', m).value, photos: files };
+      if (x.kind === 'check') body.value = val;
+      if (x.kind === 'number') body.value = KC.$('#v', m).value;
+      KC.busy(KC.$('#go', m), function () { return KC.api('sDutyReport', body); }, 'ส่งรายงานแล้ว').then(function () { close(); load(); }, function () {});
+    };
+  });
+}
+load();
+</script>
+</body>
+</html>

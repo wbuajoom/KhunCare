@@ -21,6 +21,7 @@ var E = KC.esc, app = KC.$('#app');
 app.innerHTML = '<div class="card"><div class="small muted">กำลังดูข้อมูลของ</div><h2>' + E(me.name.replace(/^ผู้ปกครองของ\s*/, '')) + '</h2><div class="t2">เลขประจำตัว ' + E(me.studentId) + '</div></div>' +
   '<div class="card flush list">' +
   '<a class="item" style="padding:12px 14px" href="p-homework.html"><div class="grow"><div class="t1">การบ้านและหลักฐาน</div><div class="t2">ดูงานที่ส่งแล้วและลายเซ็นครูผู้สอน</div></div>' + KC.icon('chev') + '</a>' +
+  '<a class="item" style="padding:12px 14px" href="p-money.html"><div class="grow"><div class="t1">เงินห้องและเงินออม</div><div class="t2">ประวัติการจ่ายเงินของลูก</div></div>' + KC.icon('chev') + '</a>' +
   '<a class="item" style="padding:12px 14px" href="p-timetable.html"><div class="grow"><div class="t1">ตารางเรียน</div><div class="t2">ตารางเรียนของห้อง</div></div>' + KC.icon('chev') + '</a>' +
   '<a class="item" style="padding:12px 14px" href="index.html?add=1" id="switch"><div class="grow"><div class="t1">เข้าด้วยรหัสของลูกอีกคน</div><div class="t2">ออกจากระบบแล้วใส่รหัสใหม่</div></div>' + KC.icon('chev') + '</a>' +
   '<button class="item" style="padding:12px 14px;border:none;background:#fff;width:100%;text-align:left" onclick="KC.logout()"><div class="grow"><div class="t1" style="color:#b91c1c">ออกจากระบบ / ลืมเครื่องนี้</div><div class="t2">ครั้งต่อไปต้องใส่รหัสใหม่</div></div></button></div>' +
