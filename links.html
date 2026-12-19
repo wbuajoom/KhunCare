@@ -35,7 +35,7 @@ function render() {
     step(2, 'ส่งให้ครูผู้สอนเป็นรายบุคคล', 'คัดลอกลิงก์ไปส่งในแชตของครูแต่ละคน หรือให้สแกน QR') +
     step(3, 'ครูผู้สอนยืนยันงาน', 'เห็นเฉพาะวิชาตัวเองในห้องนี้ ยืนยันการบ้าน ตรวจหลักฐาน รับตัวเล่ม และลงนาม') + '</div>';
   if (!S.list.length) { app.innerHTML = h + '<div class="card empty">ยังไม่มีวิชา <a class="btn soft" href="timetable.html">ไปเพิ่มวิชาในหน้าตารางเรียน</a></div>'; KC.$('#copyAll').disabled = true; return; }
-  h += '<div class="cols"><div class="main card flush"><table class="tbl"><thead><tr><th>วิชา / ครูผู้สอน</th><th>สถานะลิงก์</th><th style="text-align:center">รอยืนยัน</th><th style="text-align:center">รอตรวจ</th><th style="text-align:center">ค้างส่ง</th><th style="text-align:right">เปิดล่าสุด</th></tr></thead><tbody>';
+  h += '<div class="cols"><div class="main card flush"><table class="tbl mc lkt"><thead><tr><th>วิชา / ครูผู้สอน</th><th>สถานะลิงก์</th><th style="text-align:center">รอยืนยัน</th><th style="text-align:center">รอตรวจ</th><th style="text-align:center">ค้างส่ง</th><th style="text-align:right">เปิดล่าสุด</th></tr></thead><tbody>';
   S.list.forEach(function (s) {
     var st = s.linkOpenedAt ? ['ใช้งานอยู่', 'ok'] : s.linkSentAt ? ['ส่งแล้ว ยังไม่เปิด', 'info'] : ['ยังไม่ได้ส่ง', 'grey'];
     h += '<tr class="click' + (s.subjectId === S.sel ? ' sel' : '') + '" data-id="' + E(s.subjectId) + '" tabindex="0"><td><div class="row" style="flex-wrap:nowrap;gap:10px"><span class="badge" style="background:' + E(s.color || '#dbeafe') + '">' + E(String(s.name).slice(0, 1)) + '</span><div><b>' + E(s.code + ' ' + s.name) + '</b><div class="t2">' + E(s.teacherName || 'ยังไม่ระบุครู') + '</div></div></div></td>' +

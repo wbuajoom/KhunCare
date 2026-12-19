@@ -124,3 +124,52 @@ body.mobile{padding-bottom:4px}
 @media print{.topbar,.pill-nav,.noprint{display:none!important}body{background:#fff}}
 .demo-badge{background:#fef3c7;color:#92400e;border-bottom:1px solid #fcd34d;text-align:center;padding:3px 12px;font-size:12px}
 .demo-badge a{color:#92400e;font-weight:600}
+
+/* ── ครูบนมือถือ ── */
+.m-only,.pill-nav.t-only{display:none}
+@media (max-width:760px){
+  .pill-nav.t-only{display:flex}
+  .m-only{display:inline-flex}
+  .topbar{padding:0 12px;min-height:52px;flex-wrap:nowrap}
+  .topbar .tabs{display:none}
+  .topbar .brand{margin-right:auto}
+  .wrap{padding:12px 12px 8px;gap:12px}
+  h1{font-size:22px}
+  /* ตารางเป็นการ์ด */
+  .tbl.mc thead{display:none}
+  .tbl.mc,.tbl.mc tbody{display:block}
+  .tbl.mc tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 14px;border-top:1px solid #f1f5f9}
+  .tbl.mc tr:first-child{border-top:none}
+  .tbl.mc td{border:none;padding:0}
+  .tbl.mc tr.sel,.tbl.mc tr.sel td{background:var(--blue-50)}
+  .tbl.hwt td:first-child{flex:1 0 100%}
+  .tbl.hwt td:nth-child(2)::before{content:'ส่ง ';color:var(--ink-3)}
+  .tbl.hwt td:nth-child(3){text-align:left!important}
+  .tbl.hwt td:nth-child(3)::after{content:' ส่งแล้ว';color:var(--ink-3)}
+  .tbl.stt td:first-child{flex:0 0 26px;font-weight:700;color:var(--ink-3)}
+  .tbl.stt td:nth-child(2){flex:1;min-width:0}
+  .tbl.stt td:nth-child(3),.tbl.stt td:nth-child(4){flex:1 0 100%;padding-left:38px}
+  .tbl.lkt td:first-child{flex:1 0 100%}
+  .tbl td.empty{flex:1 0 100%}
+  /* รายละเอียดเต็มจอแทนรายการ */
+  .cols.has-sel>.main{display:none}
+  .cols:not(.has-sel)>.side.detail{display:none}
+  .cols>.side{flex-basis:100%}
+  .seg button{font-size:13px}
+}
+@media (max-width:760px){body.m-detail #app>*:not(.cols){display:none}}
+@media (max-width:760px){
+  .tbl.lkt td:nth-child(3)::before{content:'รอยืนยัน ';color:var(--ink-3);font-weight:400}
+  .tbl.lkt td:nth-child(4)::before{content:'รอตรวจ ';color:var(--ink-3);font-weight:400}
+  .tbl.lkt td:nth-child(5)::before{content:'ค้างส่ง ';color:var(--ink-3);font-weight:400}
+  .tbl.lkt td{text-align:left!important}
+  .tbl.lkt td:nth-child(6){flex:1 0 100%}
+  .tbl.lkt td:nth-child(6)::before{content:'เปิดล่าสุด ';color:var(--ink-3)}
+  .tbl.prt td::before{display:block;font-size:12px;color:var(--ink-3)}
+  .tbl.prt td:nth-child(1){flex:1 0 100%}.tbl.prt td:nth-child(1)::before{content:'คาบ'}
+  .tbl.prt td:nth-child(2),.tbl.prt td:nth-child(3){flex:1 1 42%}
+  .tbl.prt td:nth-child(2)::before{content:'เริ่ม'}.tbl.prt td:nth-child(3)::before{content:'สิ้นสุด'}
+  .tbl.prt td:nth-child(4){flex:1 0 100%}.tbl.prt td:nth-child(4)::before{content:'ชื่อ (ถ้ามี)'}
+  .tbl.prt td:nth-child(5){margin-left:auto}
+  .tbl.prt input{width:100%}
+}

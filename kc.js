@@ -22,7 +22,8 @@
     done: 'M20 6 9 17l-5-5',
     out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
     back: 'm15 18-6-6 6-6',
-    chev: 'm9 18 6-6-6-6'
+    chev: 'm9 18 6-6-6-6',
+    users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'
   };
   KC.icon = function (k, size) {
     return '<svg width="' + (size || 20) + '" height="' + (size || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICON[k] + '"/></svg>';
@@ -177,6 +178,33 @@
     });
     h += '</nav><span class="termchip" id="kcTerm">ภาคเรียน …</span><button class="iconbtn" title="ออกจากระบบ" aria-label="ออกจากระบบ" onclick="KC.logout()">' + KC.icon('out') + '</button></header>';
     document.body.insertAdjacentHTML('afterbegin', h);
+    teacherPill(active);
+  };
+  // เมนูลอยด้านล่างสำหรับครูบนมือถือ (จอกว้างซ่อนไว้ ใช้แถบเมนูด้านบนแทน)
+  function teacherPill(active) {
+    var main = [['dashboard', 'ภาพรวม', 'home'], ['timetable', 'ตารางเรียน', 'tt'], ['homework', 'การบ้าน', 'hw'], ['students', 'นักเรียน', 'users']];
+    var h = '<nav class="pill-nav t-only" aria-label="เมนู">';
+    main.forEach(function (it) {
+      var on = it[0] === active;
+      h += '<a href="' + it[0] + '.html"' + (on ? ' class="on" aria-current="page"' : '') + '>' + KC.icon(it[2], on ? 22 : 20) + it[1] + '</a>';
+    });
+    var moreOn = main.every(function (it) { return it[0] !== active; });
+    h += '<button type="button" id="kcMore"' + (moreOn ? ' class="on"' : '') + '>' + KC.icon('more', moreOn ? 22 : 20) + (moreOn ? 'เพิ่มเติม' : 'เพิ่มเติม') + '</button></nav>';
+    document.body.insertAdjacentHTML('beforeend', h);
+    document.getElementById('kcMore').onclick = function () {
+      var row = function (href, t, sub) { return '<a class="item" href="' + href + '" style="padding:12px 4px"><div class="grow"><div class="t1">' + t + '</div><div class="t2">' + sub + '</div></div>' + KC.icon('chev') + '</a>'; };
+      KC.modal('<h2>เมนูเพิ่มเติม</h2><div class="list" style="margin:8px 0">' +
+        row('links.html', 'ลิงก์ครูผู้สอน', 'คัดลอกและส่งลิงก์ให้ครูแต่ละวิชา') + row('settings.html', 'ตั้งค่า', 'ชื่อห้อง ภาคเรียน และเวลาคาบ') +
+        '</div><button class="btn danger block" onclick="KC.logout()">ออกจากระบบ</button><button class="btn block" data-close style="margin-top:8px">ปิด</button>', function () {});
+    };
+  }
+  // มือถือ: ปุ่มกลับจากรายละเอียด (แผงรายละเอียดเต็มจอแทนที่รายการ)
+  KC.backBar = function (panelEl, onBack) {
+    var b = document.createElement('button');
+    b.className = 'btn sm m-only'; b.type = 'button'; b.style.marginBottom = '8px'; b.innerHTML = KC.icon('back', 16) + ' กลับรายการ';
+    b.onclick = onBack;
+    panelEl.insertBefore(b, panelEl.firstChild);
+    window.scrollTo(0, 0);
   };
   KC.setTerm = function (term) { var el = document.getElementById('kcTerm'); if (el && term) el.textContent = 'ภาคเรียน ' + term; };
 

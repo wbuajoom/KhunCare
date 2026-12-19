@@ -31,8 +31,8 @@ function render() {
   var active = S.list.filter(function (s) { return s.status !== 'moved'; });
   var h = '<div class="between"><div><h1>นักเรียนและผู้ปกครอง</h1><div class="small muted">' + E(S.className) + ' · ' + active.length + ' คน · ข้อมูลนี้ครูเห็นคนเดียว</div></div>' +
     '<div class="row"><button class="btn" id="import">นำเข้าจาก Excel</button><button class="btn" id="cards">พิมพ์บัตรผู้ปกครองทั้งห้อง</button><button class="btn primary" id="add">+ เพิ่มนักเรียน</button></div></div>';
-  h += '<div class="cols"><div class="main card flush"><div style="padding:12px"><input class="in" id="q" placeholder="ค้นหาชื่อ ชื่อเล่น หรือเลขประจำตัว" value="' + E(S.q) + '" aria-label="ค้นหานักเรียน"></div>' +
-    '<table class="tbl"><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>ผู้ปกครอง</th><th>บัญชี</th></tr></thead><tbody>';
+  h += '<div class="cols' + (S.sel ? ' has-sel' : '') + '"><div class="main card flush"><div style="padding:12px"><input class="in" id="q" placeholder="ค้นหาชื่อ ชื่อเล่น หรือเลขประจำตัว" value="' + E(S.q) + '" aria-label="ค้นหานักเรียน"></div>' +
+    '<table class="tbl mc stt"><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>ผู้ปกครอง</th><th>บัญชี</th></tr></thead><tbody>';
   var q = S.q.toLowerCase();
   var rows = S.list.filter(function (s) { return !q || (s.name + ' ' + s.nickname + ' ' + s.studentId).toLowerCase().indexOf(q) >= 0; });
   if (!rows.length) h += '<tr><td colspan="4" class="empty">' + (S.list.length ? 'ไม่พบนักเรียน' : 'ยังไม่มีนักเรียน เริ่มจาก "นำเข้าจาก Excel" หรือ "+ เพิ่มนักเรียน"') + '</td></tr>';
@@ -43,8 +43,9 @@ function render() {
       '<td>' + (p ? '<div>' + E(p.name) + '</div><div class="t2">' + E(p.relation + ' · ' + p.phone) + '</div>' : '<span class="t2">—</span>') + '</td>' +
       '<td class="small">' + (s.email ? '<span class="chip ok">นักเรียนเข้าได้</span>' : '<span class="chip grey">ยังไม่มีอีเมล</span>') + '<div style="margin-top:3px">' + (s.parentAccess ? (s.parentAccess.lastLoginAt ? '<span class="chip ok">ผู้ปกครองเข้าแล้ว</span>' : '<span class="chip info">มีรหัสแล้ว</span>') : '<span class="chip grey">ยังไม่ออกรหัส</span>') + '</div></td></tr>';
   });
-  h += '</tbody></table></div><div class="side" id="panel"></div></div>';
+  h += '</tbody></table></div><div class="side detail" id="panel"></div></div>';
   app.innerHTML = h;
+  document.body.classList.toggle('m-detail', !!S.sel);
   KC.$('#q').oninput = function (e) { S.q = e.target.value; var pos = e.target.selectionStart; render(); var q = KC.$('#q'); q.focus(); q.setSelectionRange(pos, pos); };
   KC.$('#add').onclick = function () { studentForm({ status: 'active' }); };
   KC.$('#import').onclick = importForm;
@@ -74,6 +75,7 @@ function panel() {
   if (s.note) h += '<div><b class="small" style="color:#1d4ed8">บันทึกของครู</b><div class="small" style="white-space:pre-wrap">' + E(s.note) + '</div></div>';
   h += '</div>';
   el.innerHTML = h;
+  KC.backBar(el, function () { S.sel = ''; render(); });
   KC.$('#edit', el).onclick = function () { studentForm(s); };
   KC.$('#addP', el).onclick = function () { parentForm({ studentId: s.studentId }); };
   KC.$$('[data-ep]', el).forEach(function (b) { b.onclick = function () { parentForm(s.parents.find(function (p) { return p.parentId === b.dataset.ep; })); }; });

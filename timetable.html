@@ -19,7 +19,14 @@ KC.guard('teacher');
 KC.teacherNav('timetable');
 var E = KC.esc, app = KC.$('#app');
 var COLORS = ['#dbeafe', '#e0f2fe', '#e0e7ff', '#fce7f3', '#fef3c7', '#dcfce7', '#f1f5f9', '#ede9fe', '#ffedd5'];
-var S = { tt: null, hw: [], edit: false, draft: {}, monday: monday(KC.today()), pick: null };
+var S = { tt: null, hw: [], edit: false, draft: {}, monday: monday(KC.today()), pick: null, day: 0 };
+var MQ = window.matchMedia('(max-width:760px)');
+function isM() { return MQ.matches; }
+function curDay() {
+  if (S.day) return S.day;
+  var t = KC.today(), d = KC.dow(t);
+  return (d <= 5 && t >= S.monday && t <= KC.addDays(S.monday, 4)) ? d : 1;
+}
 
 // วันเสาร์-อาทิตย์แสดงสัปดาห์ถัดไป
 function monday(iso) { var d = KC.dow(iso); return d >= 6 ? KC.addDays(iso, 8 - d) : KC.addDays(iso, 1 - d); }
@@ -38,6 +45,7 @@ function render() {
     (S.edit ? '<button class="btn" id="cancel">ยกเลิก</button><button class="btn primary" id="save">บันทึกตาราง</button>'
             : '<button class="btn primary" id="editBtn">แก้ไขตารางเรียน</button>') + '</div></div>';
   if (!S.tt.subjects.length) h += '<div class="banner warn">ยังไม่มีวิชา เริ่มจากเพิ่มวิชาในกล่อง "วิชาในห้องนี้" ด้านขวา แล้วกด "แก้ไขตารางเรียน"</div>';
+  if (isM()) { app.innerHTML = h + mobileBody(); bind(); return; }
   h += '<div class="cols"><div class="main card" style="overflow-x:auto">';
   h += '<div class="between" style="margin-bottom:10px"><div class="row" style="gap:6px"><button class="btn sm" id="prev" aria-label="สัปดาห์ก่อน">‹</button><b>สัปดาห์ ' + KC.fmtDate(S.monday) + ' – ' + KC.fmtDate(KC.addDays(S.monday, 4)) + '</b><button class="btn sm" id="next" aria-label="สัปดาห์ถัดไป">›</button><button class="btn sm" id="thisWeek">สัปดาห์นี้</button></div>' +
        '<div class="row small muted" style="gap:10px"><span>● มีการบ้าน</span><span style="color:#15803d">● ครูยืนยันแล้ว</span><span style="color:#b45309">● รอครูยืนยัน</span></div></div>';
@@ -57,14 +65,31 @@ function render() {
   bind();
 }
 
+var SHORT = ['', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.'];
+function mobileBody() {
+  var day = curDay(), date = KC.addDays(S.monday, day - 1);
+  var h = '<div class="card stack"><div class="between"><div class="row" style="gap:6px"><button class="btn sm" id="prev" aria-label="สัปดาห์ก่อน">‹</button><b class="small">' + KC.fmtDate(S.monday) + ' – ' + KC.fmtDate(KC.addDays(S.monday, 4)) + '</b><button class="btn sm" id="next" aria-label="สัปดาห์ถัดไป">›</button></div><button class="btn sm" id="thisWeek">สัปดาห์นี้</button></div>';
+  h += '<div class="seg" id="days">';
+  for (var d = 1; d <= 5; d++) {
+    var dd = KC.addDays(S.monday, d - 1);
+    h += '<button data-day="' + d + '" class="' + (d === day ? 'on' : '') + '" style="min-height:54px;line-height:1.25">' + SHORT[d] + '<div style="font-size:17px;font-weight:700">' + Number(dd.slice(8)) + '</div>' + (dd === KC.today() ? '<div style="font-size:10px;color:#1d4ed8">วันนี้</div>' : '') + '</button>';
+  }
+  h += '</div><div style="font-weight:700">' + KC.TH_DAYS[day] + ' ' + KC.fmtDate(date) + (S.edit ? ' <span class="chip warn">กำลังแก้ไข</span>' : '') + '</div>';
+  S.tt.periods.forEach(function (p) {
+    h += '<div class="row" style="flex-wrap:nowrap;align-items:stretch;gap:10px"><div style="flex:0 0 52px;text-align:right;padding-top:6px"><b class="small">' + E(p.label || 'คาบ ' + p.period) + '</b><div class="t2">' + E(p.start) + '</div></div><div style="flex:1;min-width:0">' + cell(day, p) + '</div></div>';
+  });
+  h += '</div><div id="detail" class="stack">' + (S.edit ? '' : side()) + subjectsBox() + '</div>';
+  return h;
+}
+
 function cell(d, p) {
   if (S.edit) {
-    var cur = S.draft[d + '-' + p] || { subjectId: '', room: '' };
+    var key = d + '-' + p.period, cur = S.draft[key] || { subjectId: '', room: '' };
     var opts = '<option value="">— ว่าง —</option>' + S.tt.subjects.map(function (s) {
       return '<option value="' + E(s.subjectId) + '"' + (s.subjectId === cur.subjectId ? ' selected' : '') + '>' + E(s.code + ' ' + s.name) + '</option>';
     }).join('');
-    return '<select class="in" style="min-height:38px;font-size:13px;padding:4px" data-cell="' + d + '-' + p + '" aria-label="' + KC.TH_DAYS[d] + ' คาบ ' + p.period + '">' + opts + '</select>' +
-      '<input class="in" style="min-height:32px;font-size:12px;padding:2px 6px;margin-top:3px" data-room="' + d + '-' + p + '" placeholder="ห้อง (ถ้าต่างจากปกติ)" value="' + E(cur.room) + '">';
+    return '<select class="in" style="min-height:38px;font-size:13px;padding:4px" data-cell="' + key + '" aria-label="' + KC.TH_DAYS[d] + ' คาบ ' + p.period + '">' + opts + '</select>' +
+      '<input class="in" style="min-height:32px;font-size:12px;padding:2px 6px;margin-top:3px" data-room="' + key + '" placeholder="ห้อง (ถ้าต่างจากปกติ)" value="' + E(cur.room) + '">';
   }
   var sl = slot(d, p.period);
   if (!sl) return '<div style="min-height:84px;border-radius:10px;background:#f8fafc"></div>';
@@ -115,16 +140,22 @@ function bind() {
     S.edit = true; render();
   };
   if ($('#cancel')) $('#cancel').onclick = function () { S.edit = false; render(); };
+  KC.$$('[data-cell]').forEach(function (sel) {
+    sel.onchange = function () { var c = S.draft[sel.dataset.cell] || (S.draft[sel.dataset.cell] = { subjectId: '', room: '' }); c.subjectId = sel.value; };
+  });
+  KC.$$('[data-room]').forEach(function (inp) {
+    inp.oninput = function () { var c = S.draft[inp.dataset.room] || (S.draft[inp.dataset.room] = { subjectId: '', room: '' }); c.room = inp.value.trim(); };
+  });
   if ($('#save')) $('#save').onclick = function () {
     var slots = [];
-    KC.$$('[data-cell]').forEach(function (sel) {
-      var k = sel.dataset.cell.split('-');
-      var room = KC.$('[data-room="' + sel.dataset.cell + '"]').value.trim();
-      if (sel.value) slots.push({ day: Number(k[0]), period: Number(k[1]), subjectId: sel.value, room: room });
+    Object.keys(S.draft).forEach(function (k) {
+      var c = S.draft[k], kk = k.split('-');
+      if (c.subjectId) slots.push({ day: Number(kk[0]), period: Number(kk[1]), subjectId: c.subjectId, room: c.room || '' });
     });
     KC.busy($('#save'), function () { return KC.api('timetableSave', { slots: slots }); }, 'บันทึกตารางเรียนแล้ว').then(function () { S.edit = false; load(); }, function () {});
   };
-  KC.$$('[data-pick]').forEach(function (b) { b.onclick = function () { var k = b.dataset.pick.split('-'); S.pick = { d: Number(k[0]), p: Number(k[1]) }; render(); }; });
+  KC.$$('[data-day]').forEach(function (b) { b.onclick = function () { S.day = Number(b.dataset.day); S.pick = null; render(); }; });
+  KC.$$('[data-pick]').forEach(function (b) { b.onclick = function () { var k = b.dataset.pick.split('-'); S.pick = { d: Number(k[0]), p: Number(k[1]) }; render(); if (isM() && KC.$('#detail')) KC.$('#detail').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
   $('#addSubj').onclick = function () { subjectForm({}); };
   KC.$$('[data-edit-subj]').forEach(function (b) { b.onclick = function () { subjectForm(subj(b.dataset.editSubj)); }; });
 }
@@ -149,6 +180,7 @@ function subjectForm(s) {
     });
 }
 
+MQ.addEventListener('change', function () { if (S.tt) render(); });
 load();
 </script>
 </body>
