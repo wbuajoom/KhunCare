@@ -48,7 +48,7 @@ function s_profile_(studentId) {
   const s = db_find('Students', 'studentId', studentId);
   return {
     ok: true,
-    student: { studentId: String(s.studentId), no: s.no, name: kc_studentName(s), nickname: s.nickname, email: s.email, isRep: kc_true(s.isRep) },
+    student: { studentId: String(s.studentId), no: s.no, name: kc_studentName(s), nickname: s.nickname, email: s.email, isRep: kc_canRecord(s), positions: kc_positions(s) },
     className: kc_setting('className', ''), term: kc_setting('term', '')
   };
 }

@@ -39,7 +39,7 @@ function render() {
   rows.forEach(function (s) {
     var p = s.parents[0];
     h += '<tr class="click' + (s.studentId === S.sel ? ' sel' : '') + '" data-id="' + E(s.studentId) + '" tabindex="0" style="' + (s.status === 'moved' ? 'opacity:.5' : '') + '"><td>' + E(s.no) + '</td>' +
-      '<td><div class="t1">' + E(s.name) + (s.isRep ? ' <span class="chip info">หัวหน้าห้อง</span>' : '') + (s.status === 'moved' ? ' <span class="chip grey">ย้ายออก</span>' : '') + '</div><div class="t2">' + E((s.nickname || '') + ' · ' + s.studentId) + '</div></td>' +
+      '<td><div class="t1">' + E(s.name) + (s.positions && s.positions.length ? KC.posChips(s.positions) : (s.isRep ? ' <span class="chip info">ตัวแทนห้อง</span>' : '')) + (s.status === 'moved' ? ' <span class="chip grey">ย้ายออก</span>' : '') + '</div><div class="t2">' + E((s.nickname || '') + ' · ' + s.studentId) + '</div></td>' +
       '<td>' + (p ? '<div>' + E(p.name) + '</div><div class="t2">' + E(p.relation + ' · ' + p.phone) + '</div>' : '<span class="t2">—</span>') + '</td>' +
       '<td class="small">' + (s.email ? '<span class="chip ok">นักเรียนเข้าได้</span>' : '<span class="chip grey">ยังไม่มีอีเมล</span>') + '<div style="margin-top:3px">' + (s.parentAccess ? (s.parentAccess.lastLoginAt ? '<span class="chip ok">ผู้ปกครองเข้าแล้ว</span>' : '<span class="chip info">มีรหัสแล้ว</span>') : '<span class="chip grey">ยังไม่ออกรหัส</span>') + '</div></td></tr>';
   });
@@ -97,13 +97,14 @@ function studentForm(s) {
     '<div class="grid3">' + f('birthDate', 'วันเกิด', 'type="date"') + f('bloodGroup', 'กรุ๊ปเลือด') + f('travel', 'การเดินทาง') + '</div>' +
     f('health', 'โรคประจำตัว / แพ้') + f('address', 'ที่อยู่') +
     '<label class="f">บันทึกของครู<textarea class="in" name="note" maxlength="500">' + E(s.note) + '</textarea></label>' +
-    '<label class="row small" style="gap:8px"><input type="checkbox" name="isRep" ' + (s.isRep ? 'checked' : '') + ' style="width:20px;height:20px"> เป็นหัวหน้าห้อง / ตัวแทนบันทึกการบ้านรายวัน</label>' +
+    '<div class="f"><span>ตำแหน่งในห้อง (เลือกได้หลายตำแหน่ง)</span><div class="row" style="gap:6px 14px;margin-top:6px">' + Object.keys(KC.POSITIONS).map(function (k) { return '<label class="row small" style="gap:6px"><input type="checkbox" name="pos" value="' + k + '" ' + ((s.positions || []).indexOf(k) >= 0 ? 'checked' : '') + ' style="width:18px;height:18px">' + E(KC.POSITIONS[k].label) + '</label>'; }).join('') + '</div><div class="small muted" style="margin-top:4px">หัวหน้า รองหัวหน้า เลขา และวิชาการ บันทึกการบ้านจากคาบได้</div></div>' +
+    '<label class="row small" style="gap:8px"><input type="checkbox" name="isRep" ' + (s.isRep ? 'checked' : '') + ' style="width:20px;height:20px"> ให้บันทึกการบ้านจากคาบได้ด้วย (กรณีตำแหน่งอื่น)</label>' +
     '<div class="between">' + (s.studentId && s.status !== 'moved' ? '<button type="button" class="btn danger" id="move">ย้ายออกจากห้อง</button>' : '<span></span>') +
     '<div class="row"><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">บันทึก</button></div></div></form>',
     function (m, close) {
       KC.$('#sf', m).onsubmit = function (e) {
         e.preventDefault();
-        var body = Object.assign({}, s); new FormData(e.target).forEach(function (v, k) { body[k] = v; }); body.isRep = !!KC.$('[name=isRep]', m).checked;
+        var body = Object.assign({}, s); new FormData(e.target).forEach(function (v, k) { body[k] = v; }); body.isRep = !!KC.$('[name=isRep]', m).checked; body.position = KC.$$('[name=pos]:checked', m).map(function (x) { return x.value; }).join(',');
         KC.busy(KC.$('#go', m), function () { return KC.api('studentSave', { student: body }); }, 'บันทึกแล้ว').then(function (r) { close(); S.sel = String(r.student.studentId); load(); }, function () {});
       };
       if (KC.$('#move', m)) KC.$('#move', m).onclick = function () {

@@ -60,7 +60,9 @@ function __demoSeed(DOMAIN, NOTE_JPG) {
     return { studentId: k[0], no: k[1], prefix: k[2], firstName: k[3], lastName: k[4], nickname: k[5], email: k[6] + '@' + DOMAIN,
       parentName: k[7], parentRelation: k[8], parentPhone: k[9] };
   }) });
-  db_update('Students', 'studentId', '669012', { isRep: true, phone: '090-123-4567', bloodGroup: 'O', travel: 'รถโรงเรียน' });
+  const pos = { '669012': 'head', '669013': 'deputy', '669015': 'secretary', '669016': 'treasurer', '669018': 'academic', '669019': 'discipline', '669020': 'activity', '669021': 'work' };
+  Object.keys(pos).forEach(function (id) { db_update('Students', 'studentId', id, { position: pos[id] }); });
+  db_update('Students', 'studentId', '669012', { phone: '090-123-4567', bloodGroup: 'O', travel: 'รถโรงเรียน' });
   db_update('Students', 'studentId', '669014', { phone: '091-234-5678', bloodGroup: 'B', health: 'แพ้กุ้ง', travel: 'ผู้ปกครองรับส่ง' });
   db_update('Parents', 'studentId', '669014', { lineId: 'prasert.p' });
   // รหัสผู้ปกครองของปราง (669014) = 123456 เพื่อให้ลองเข้าได้ทันที

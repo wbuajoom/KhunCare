@@ -212,7 +212,7 @@ function authGoogleLogin(body) {
   if (!st) return { ok: false, error: 'ยังไม่พบอีเมลนี้ในรายชื่อห้อง กรุณาแจ้งครูที่ปรึกษา' };
   if (String(st.status) === 'moved') return { ok: false, error: 'บัญชีนี้ไม่ได้อยู่ในห้องนี้แล้ว' };
   return auth_issue_('student', String(st.studentId), body, AUTH_LIFE.student,
-    { name: kc_studentName(st), studentId: String(st.studentId), nickname: st.nickname || '', isRep: kc_true(st.isRep) });
+    { name: kc_studentName(st), studentId: String(st.studentId), nickname: st.nickname || '', isRep: kc_canRecord(st), positions: kc_positions(st) });
 }
 
 function auth_googleInfo_(idToken) {
@@ -332,7 +332,7 @@ function auth_resolve_(s) {
   const st = db_find('Students', 'studentId', subject);
   if (!st || String(st.status) === 'moved') return null;
   if (s.role === 'student') {
-    return { role: 'student', studentId: subject, name: kc_studentName(st), nickname: st.nickname, isRep: kc_true(st.isRep) };
+    return { role: 'student', studentId: subject, name: kc_studentName(st), nickname: st.nickname, isRep: kc_canRecord(st), positions: kc_positions(st) };
   }
   if (s.role === 'parent') {
     const a = db_find('ParentAccess', 'studentId', subject);
@@ -416,7 +416,7 @@ function respond(obj) {
 }
 
 function publicUser(u) {
-  return { role: u.role, name: u.name, email: u.email || '', studentId: u.studentId || '', nickname: u.nickname || '', isRep: !!u.isRep };
+  return { role: u.role, name: u.name, email: u.email || '', studentId: u.studentId || '', nickname: u.nickname || '', isRep: !!u.isRep, positions: u.positions || [] };
 }
 
 // ข้อผิดพลาดที่แสดงให้ผู้ใช้เห็นได้
@@ -457,7 +457,7 @@ const DB_SCHEMA = {
   Settings:     ['key', 'value'],
   Members:      ['email', 'name', 'active'],
   Students:     ['studentId', 'no', 'prefix', 'firstName', 'lastName', 'nickname', 'email', 'phone', 'birthDate',
-                 'bloodGroup', 'health', 'address', 'travel', 'isRep', 'status', 'note'],
+                 'bloodGroup', 'health', 'address', 'travel', 'isRep', 'position', 'status', 'note'],
   Parents:      ['parentId', 'studentId', 'name', 'relation', 'phone', 'lineId', 'note', 'isPrimary'],
   ParentAccess: ['studentId', 'codeHash', 'issuedAt', 'revokedAt', 'lastLoginAt', 'loginCount'],
   Subjects:     ['subjectId', 'code', 'name', 'teacherName', 'room', 'color', 'linkToken', 'linkIssuedAt',
@@ -625,6 +625,28 @@ function kc_setting(key, fallback) {
 }
 function kc_studentName(s) {
   return ((s.prefix ? s.prefix + ' ' : '') + (s.firstName || '') + ' ' + (s.lastName || '')).replace(/\s+/g, ' ').trim();
+}
+
+
+// ─── ตำแหน่งผู้รับผิดชอบในห้อง ───────────────────────────────
+// recorder = true หมายถึงมีสิทธิ์บันทึกการบ้านจากคาบ (รอครูยืนยัน)
+// ตำแหน่งอื่นเป็นข้อมูลหน้าที่ในห้อง ครูกำหนดสิทธิ์บันทึกการบ้านเพิ่มรายคนได้
+const KC_POSITIONS = {
+  head: { label: 'หัวหน้าห้อง', recorder: true },
+  deputy: { label: 'รองหัวหน้าห้อง', recorder: true },
+  secretary: { label: 'เลขานุการ', recorder: true },
+  academic: { label: 'ฝ่ายวิชาการ', recorder: true },
+  treasurer: { label: 'เหรัญญิก', recorder: false },
+  activity: { label: 'ฝ่ายกิจกรรม', recorder: false },
+  discipline: { label: 'สารวัตรนักเรียน', recorder: false },
+  work: { label: 'ฝ่ายการงาน', recorder: false }
+};
+function kc_positions(st) {
+  return String((st && st.position) || '').split(',').map(function (x) { return x.trim(); })
+    .filter(function (k) { return KC_POSITIONS[k]; });
+}
+function kc_canRecord(st) {
+  return kc_true(st.isRep) || kc_positions(st).some(function (k) { return KC_POSITIONS[k].recorder; });
 }
 
 // ── gas/Homework.gs
@@ -997,7 +1019,7 @@ function s_profile_(studentId) {
   const s = db_find('Students', 'studentId', studentId);
   return {
     ok: true,
-    student: { studentId: String(s.studentId), no: s.no, name: kc_studentName(s), nickname: s.nickname, email: s.email, isRep: kc_true(s.isRep) },
+    student: { studentId: String(s.studentId), no: s.no, name: kc_studentName(s), nickname: s.nickname, email: s.email, isRep: kc_canRecord(s), positions: kc_positions(s) },
     className: kc_setting('className', ''), term: kc_setting('term', '')
   };
 }
@@ -1187,6 +1209,13 @@ function t_settingsSave_(body) {
 }
 
 // ─── นักเรียนและผู้ปกครอง ───────────────────────────────────
+function t_positions_(v) {
+  const list = Array.isArray(v) ? v : String(v || '').split(',');
+  const out = [];
+  list.forEach(function (k) { k = String(k).trim(); if (KC_POSITIONS[k] && out.indexOf(k) < 0) out.push(k); });
+  return out.join(',');
+}
+
 function t_studentsList_() {
   const parents = db_all('Parents');
   const access = {};
@@ -1194,7 +1223,7 @@ function t_studentsList_() {
   const students = db_all('Students').sort(function (a, b) { return Number(a.no) - Number(b.no); }).map(function (s) {
     const a = access[s.studentId];
     return Object.assign(s, {
-      studentId: String(s.studentId), isRep: kc_true(s.isRep), name: kc_studentName(s),
+      studentId: String(s.studentId), isRep: kc_true(s.isRep), canRecord: kc_canRecord(s), positions: kc_positions(s), name: kc_studentName(s),
       parents: parents.filter(function (p) { return String(p.studentId) === String(s.studentId); }),
       parentAccess: a && !a.revokedAt ? { issuedAt: a.issuedAt, lastLoginAt: a.lastLoginAt, loginCount: Number(a.loginCount || 0) } : null
     });
@@ -1215,7 +1244,7 @@ function t_studentSave_(s) {
     phone: kc_txt(s.phone, 30, 'เบอร์โทร', false), birthDate: kc_date(s.birthDate, 'วันเกิด', false),
     bloodGroup: kc_txt(s.bloodGroup, 5, 'กรุ๊ปเลือด', false), health: kc_txt(s.health, 300, 'โรคประจำตัว/แพ้', false),
     address: kc_txt(s.address, 300, 'ที่อยู่', false), travel: kc_txt(s.travel, 60, 'การเดินทาง', false),
-    isRep: kc_true(s.isRep), status: s.status === 'moved' ? 'moved' : 'active', note: kc_txt(s.note, 500, 'บันทึก', false)
+    isRep: kc_true(s.isRep), position: t_positions_(s.position), status: s.status === 'moved' ? 'moved' : 'active', note: kc_txt(s.note, 500, 'บันทึก', false)
   };
   return db_lock(function () {
     if (email) {
@@ -1252,7 +1281,7 @@ function t_studentsImport_(rows) {
 
 function t_studentRemove_(studentId) {
   return db_lock(function () {
-    const r = db_update('Students', 'studentId', studentId, { status: 'moved', isRep: false });
+    const r = db_update('Students', 'studentId', studentId, { status: 'moved', isRep: false, position: '' });
     if (!r) fail('ไม่พบนักเรียน');
     db_update('ParentAccess', 'studentId', studentId, { revokedAt: kc_iso() });
     auth_revokeWhere_(function (s) { return String(s.subject) === studentId && s.role !== 'teacher'; });
@@ -1500,7 +1529,9 @@ function __demoSeed(DOMAIN, NOTE_JPG) {
     return { studentId: k[0], no: k[1], prefix: k[2], firstName: k[3], lastName: k[4], nickname: k[5], email: k[6] + '@' + DOMAIN,
       parentName: k[7], parentRelation: k[8], parentPhone: k[9] };
   }) });
-  db_update('Students', 'studentId', '669012', { isRep: true, phone: '090-123-4567', bloodGroup: 'O', travel: 'รถโรงเรียน' });
+  const pos = { '669012': 'head', '669013': 'deputy', '669015': 'secretary', '669016': 'treasurer', '669018': 'academic', '669019': 'discipline', '669020': 'activity', '669021': 'work' };
+  Object.keys(pos).forEach(function (id) { db_update('Students', 'studentId', id, { position: pos[id] }); });
+  db_update('Students', 'studentId', '669012', { phone: '090-123-4567', bloodGroup: 'O', travel: 'รถโรงเรียน' });
   db_update('Students', 'studentId', '669014', { phone: '091-234-5678', bloodGroup: 'B', health: 'แพ้กุ้ง', travel: 'ผู้ปกครองรับส่ง' });
   db_update('Parents', 'studentId', '669014', { lineId: 'prasert.p' });
   // รหัสผู้ปกครองของปราง (669014) = 123456 เพื่อให้ลองเข้าได้ทันที

@@ -5,7 +5,7 @@ const DB_SCHEMA = {
   Settings:     ['key', 'value'],
   Members:      ['email', 'name', 'active'],
   Students:     ['studentId', 'no', 'prefix', 'firstName', 'lastName', 'nickname', 'email', 'phone', 'birthDate',
-                 'bloodGroup', 'health', 'address', 'travel', 'isRep', 'status', 'note'],
+                 'bloodGroup', 'health', 'address', 'travel', 'isRep', 'position', 'status', 'note'],
   Parents:      ['parentId', 'studentId', 'name', 'relation', 'phone', 'lineId', 'note', 'isPrimary'],
   ParentAccess: ['studentId', 'codeHash', 'issuedAt', 'revokedAt', 'lastLoginAt', 'loginCount'],
   Subjects:     ['subjectId', 'code', 'name', 'teacherName', 'room', 'color', 'linkToken', 'linkIssuedAt',
@@ -173,4 +173,26 @@ function kc_setting(key, fallback) {
 }
 function kc_studentName(s) {
   return ((s.prefix ? s.prefix + ' ' : '') + (s.firstName || '') + ' ' + (s.lastName || '')).replace(/\s+/g, ' ').trim();
+}
+
+
+// ─── ตำแหน่งผู้รับผิดชอบในห้อง ───────────────────────────────
+// recorder = true หมายถึงมีสิทธิ์บันทึกการบ้านจากคาบ (รอครูยืนยัน)
+// ตำแหน่งอื่นเป็นข้อมูลหน้าที่ในห้อง ครูกำหนดสิทธิ์บันทึกการบ้านเพิ่มรายคนได้
+const KC_POSITIONS = {
+  head: { label: 'หัวหน้าห้อง', recorder: true },
+  deputy: { label: 'รองหัวหน้าห้อง', recorder: true },
+  secretary: { label: 'เลขานุการ', recorder: true },
+  academic: { label: 'ฝ่ายวิชาการ', recorder: true },
+  treasurer: { label: 'เหรัญญิก', recorder: false },
+  activity: { label: 'ฝ่ายกิจกรรม', recorder: false },
+  discipline: { label: 'สารวัตรนักเรียน', recorder: false },
+  work: { label: 'ฝ่ายการงาน', recorder: false }
+};
+function kc_positions(st) {
+  return String((st && st.position) || '').split(',').map(function (x) { return x.trim(); })
+    .filter(function (k) { return KC_POSITIONS[k]; });
+}
+function kc_canRecord(st) {
+  return kc_true(st.isRep) || kc_positions(st).some(function (k) { return KC_POSITIONS[k].recorder; });
 }

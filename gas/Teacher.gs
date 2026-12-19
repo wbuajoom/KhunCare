@@ -109,6 +109,13 @@ function t_settingsSave_(body) {
 }
 
 // ─── นักเรียนและผู้ปกครอง ───────────────────────────────────
+function t_positions_(v) {
+  const list = Array.isArray(v) ? v : String(v || '').split(',');
+  const out = [];
+  list.forEach(function (k) { k = String(k).trim(); if (KC_POSITIONS[k] && out.indexOf(k) < 0) out.push(k); });
+  return out.join(',');
+}
+
 function t_studentsList_() {
   const parents = db_all('Parents');
   const access = {};
@@ -116,7 +123,7 @@ function t_studentsList_() {
   const students = db_all('Students').sort(function (a, b) { return Number(a.no) - Number(b.no); }).map(function (s) {
     const a = access[s.studentId];
     return Object.assign(s, {
-      studentId: String(s.studentId), isRep: kc_true(s.isRep), name: kc_studentName(s),
+      studentId: String(s.studentId), isRep: kc_true(s.isRep), canRecord: kc_canRecord(s), positions: kc_positions(s), name: kc_studentName(s),
       parents: parents.filter(function (p) { return String(p.studentId) === String(s.studentId); }),
       parentAccess: a && !a.revokedAt ? { issuedAt: a.issuedAt, lastLoginAt: a.lastLoginAt, loginCount: Number(a.loginCount || 0) } : null
     });
@@ -137,7 +144,7 @@ function t_studentSave_(s) {
     phone: kc_txt(s.phone, 30, 'เบอร์โทร', false), birthDate: kc_date(s.birthDate, 'วันเกิด', false),
     bloodGroup: kc_txt(s.bloodGroup, 5, 'กรุ๊ปเลือด', false), health: kc_txt(s.health, 300, 'โรคประจำตัว/แพ้', false),
     address: kc_txt(s.address, 300, 'ที่อยู่', false), travel: kc_txt(s.travel, 60, 'การเดินทาง', false),
-    isRep: kc_true(s.isRep), status: s.status === 'moved' ? 'moved' : 'active', note: kc_txt(s.note, 500, 'บันทึก', false)
+    isRep: kc_true(s.isRep), position: t_positions_(s.position), status: s.status === 'moved' ? 'moved' : 'active', note: kc_txt(s.note, 500, 'บันทึก', false)
   };
   return db_lock(function () {
     if (email) {
@@ -174,7 +181,7 @@ function t_studentsImport_(rows) {
 
 function t_studentRemove_(studentId) {
   return db_lock(function () {
-    const r = db_update('Students', 'studentId', studentId, { status: 'moved', isRep: false });
+    const r = db_update('Students', 'studentId', studentId, { status: 'moved', isRep: false, position: '' });
     if (!r) fail('ไม่พบนักเรียน');
     db_update('ParentAccess', 'studentId', studentId, { revokedAt: kc_iso() });
     auth_revokeWhere_(function (s) { return String(s.subject) === studentId && s.role !== 'teacher'; });

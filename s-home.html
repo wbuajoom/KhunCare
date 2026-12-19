@@ -22,7 +22,7 @@ KC.api('sHome').then(function (d) {
   var s = d.summary;
   var h = '<div class="hero"><div class="sub">' + E(d.className) + ' · ' + KC.fmtDate(d.today, true) + '</div><div style="font-size:22px;font-weight:800">สวัสดี ' + E(me.nickname || me.name) + '</div>' +
     '<div class="grid3" style="margin-top:10px"><div class="stat"><b>' + (s.todo + s.overdue + s.returned) + '</b><span>การบ้านค้าง</span></div><div class="stat"><b>' + s.rate + '%</b><span>ส่งการบ้าน</span></div><div class="stat"><b>' + s.confirmed + '</b><span>ครูยืนยันแล้ว</span></div></div></div>';
-  if (me.isRep) h += '<a class="banner warn" href="s-rep.html" style="display:flex;justify-content:space-between;align-items:center"><span><b>หัวหน้าห้อง</b> · บันทึกการบ้านวันนี้แล้ว ' + d.todayRecorded + '/' + d.todayPeriods + ' คาบ</span>' + KC.icon('chev') + '</a>';
+  if (me.isRep) h += '<a class="banner warn" href="s-rep.html" style="display:flex;justify-content:space-between;align-items:center"><span><b>' + E((me.positions && me.positions[0] && KC.POSITIONS[me.positions[0]].label) || 'ตัวแทนห้อง') + '</b> · บันทึกการบ้านวันนี้แล้ว ' + d.todayRecorded + '/' + d.todayPeriods + ' คาบ</span>' + KC.icon('chev') + '</a>';
   h += '<div class="card"><div class="between"><h2>การบ้านที่ต้องส่ง</h2><a href="s-homework.html" class="small" style="color:#1d4ed8;font-weight:600">ดูทั้งหมด</a></div><div class="list">';
   if (!d.todo.length) h += '<div class="empty">ไม่มีการบ้านค้าง เยี่ยมมาก!</div>';
   d.todo.forEach(function (x) {

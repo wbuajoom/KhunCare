@@ -69,11 +69,23 @@ test('ตั้งหัวหน้าห้อง', () => {
   const s = ok(T.call({ action: 'studentsList', token: teacher })).students.find(x => x.studentId === '669012');
   ok(T.call({ action: 'studentSave', token: teacher, student: Object.assign({}, s, { isRep: true }) }));
 });
+test('ตำแหน่งในห้องกำหนดสิทธิ์บันทึกการบ้าน', () => {
+  const list = () => ok(T.call({ action: 'studentsList', token: teacher })).students;
+  const pm = list().find(x => x.studentId === '669015');
+  // เหรัญญิกไม่มีสิทธิ์บันทึกการบ้าน ส่วนค่าที่ไม่รู้จักถูกตัดทิ้ง
+  ok(T.call({ action: 'studentSave', token: teacher, student: Object.assign({}, pm, { position: 'treasurer,activity,hacker' }) }));
+  assert.deepStrictEqual(list().find(x => x.studentId === '669015').positions, ['treasurer', 'activity']);
+  assert.strictEqual(list().find(x => x.studentId === '669015').canRecord, false);
+  // รองหัวหน้าบันทึกได้โดยไม่ต้องติ๊กสิทธิ์เพิ่ม
+  ok(T.call({ action: 'studentSave', token: teacher, student: Object.assign({}, pm, { position: 'deputy' }) }));
+  assert.strictEqual(list().find(x => x.studentId === '669015').canRecord, true);
+  ok(T.call({ action: 'studentSave', token: teacher, student: Object.assign({}, pm, { position: '' }) }));
+});
 test('อีเมลนักเรียนซ้ำกันไม่ได้', () => bad(T.call({ action: 'studentSave', token: teacher, student: { studentId: '669015', firstName: 'ภูมิ', email: 'prang@bp-school.ac.th' } }), /ใช้กับนักเรียนคนอื่น/));
 test('กันการฝังสูตรในชีต', () => {
   ok(T.call({ action: 'studentSave', token: teacher, student: { studentId: '669015', no: 4, firstName: 'ณัฐวุฒิ', nickname: 'ภูมิ', note: '=IMPORTXML("x")' } }));
   const row = T.sheets.Students.data.find(r => String(r[0]) === '669015');
-  assert.strictEqual(row[15], "'=IMPORTXML(\"x\")");
+  assert.strictEqual(row[T.sheets.Students.data[0].indexOf('note')], "'=IMPORTXML(\"x\")");
 });
 test('บันทึกตารางเรียนและอ่านกลับ', () => {
   ok(T.call({ action: 'timetableSave', token: teacher, term: '2/2569', slots: [

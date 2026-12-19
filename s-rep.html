@@ -18,11 +18,11 @@
 var me = KC.guard('student');
 KC.mobileTop('student'); KC.pillNav('student', 's-more');
 var E = KC.esc, app = KC.$('#app'), date = KC.param('date') || KC.today(), periods = [], open = null;
-if (!me.isRep) { app.innerHTML = '<div class="card empty">หน้านี้สำหรับหัวหน้าห้องหรือตัวแทนที่ครูกำหนดเท่านั้น</div>'; throw new Error('not rep'); }
+if (!me.isRep) { app.innerHTML = '<div class="card empty">หน้านี้สำหรับหัวหน้า รองหัวหน้า เลขา ฝ่ายวิชาการ หรือตัวแทนที่ครูกำหนดเท่านั้น</div>'; throw new Error('not rep'); }
 function load() { KC.api('repDay', { date: date }).then(function (r) { periods = r.periods; render(); }).catch(function (e) { KC.fail(app, e); }); }
 function render() {
   var rec = periods.filter(function (p) { return p.recorded; }).length;
-  var h = '<div class="hero"><span class="chip" style="background:rgba(255,255,255,.2);color:#fff">หัวหน้าห้อง · ' + E(me.nickname || me.name) + '</span><div style="font-size:20px;font-weight:800;margin-top:6px">บันทึกการบ้านประจำวัน</div>' +
+  var h = '<div class="hero"><span class="chip" style="background:rgba(255,255,255,.2);color:#fff">' + E((me.positions && me.positions[0] && KC.POSITIONS[me.positions[0]].label) || 'ตัวแทนห้อง') + ' · ' + E(me.nickname || me.name) + '</span><div style="font-size:20px;font-weight:800;margin-top:6px">บันทึกการบ้านประจำวัน</div>' +
     '<div class="sub">' + KC.fmtDate(date, true) + ' · บันทึกแล้ว ' + rec + ' จาก ' + periods.length + ' คาบ</div><div style="height:6px;border-radius:3px;background:rgba(255,255,255,.25);margin-top:8px"><div style="height:100%;border-radius:3px;background:#fff;width:' + (periods.length ? Math.round(100 * rec / periods.length) : 0) + '%"></div></div></div>';
   h += '<div class="row" style="justify-content:space-between"><button class="btn sm" id="prev">‹ วันก่อน</button><input class="in" type="date" id="pick" value="' + date + '" style="width:auto;min-height:36px"><button class="btn sm" id="next">วันถัดไป ›</button></div>';
   if (!periods.length) h += '<div class="card empty">ไม่มีคาบเรียนในวันนี้</div>';

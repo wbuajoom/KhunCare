@@ -56,7 +56,7 @@ function respond(obj) {
 }
 
 function publicUser(u) {
-  return { role: u.role, name: u.name, email: u.email || '', studentId: u.studentId || '', nickname: u.nickname || '', isRep: !!u.isRep };
+  return { role: u.role, name: u.name, email: u.email || '', studentId: u.studentId || '', nickname: u.nickname || '', isRep: !!u.isRep, positions: u.positions || [] };
 }
 
 // ข้อผิดพลาดที่แสดงให้ผู้ใช้เห็นได้

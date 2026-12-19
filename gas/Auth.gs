@@ -32,7 +32,7 @@ function authGoogleLogin(body) {
   if (!st) return { ok: false, error: 'ยังไม่พบอีเมลนี้ในรายชื่อห้อง กรุณาแจ้งครูที่ปรึกษา' };
   if (String(st.status) === 'moved') return { ok: false, error: 'บัญชีนี้ไม่ได้อยู่ในห้องนี้แล้ว' };
   return auth_issue_('student', String(st.studentId), body, AUTH_LIFE.student,
-    { name: kc_studentName(st), studentId: String(st.studentId), nickname: st.nickname || '', isRep: kc_true(st.isRep) });
+    { name: kc_studentName(st), studentId: String(st.studentId), nickname: st.nickname || '', isRep: kc_canRecord(st), positions: kc_positions(st) });
 }
 
 function auth_googleInfo_(idToken) {
@@ -152,7 +152,7 @@ function auth_resolve_(s) {
   const st = db_find('Students', 'studentId', subject);
   if (!st || String(st.status) === 'moved') return null;
   if (s.role === 'student') {
-    return { role: 'student', studentId: subject, name: kc_studentName(st), nickname: st.nickname, isRep: kc_true(st.isRep) };
+    return { role: 'student', studentId: subject, name: kc_studentName(st), nickname: st.nickname, isRep: kc_canRecord(st), positions: kc_positions(st) };
   }
   if (s.role === 'parent') {
     const a = db_find('ParentAccess', 'studentId', subject);

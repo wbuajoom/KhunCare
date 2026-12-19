@@ -55,6 +55,20 @@
   };
   KC.dow = function (iso) { var g = new Date(iso + 'T12:00:00Z').getUTCDay(); return g === 0 ? 7 : g; };
   KC.param = function (k) { return new URLSearchParams(location.search).get(k) || ''; };
+  // ตำแหน่งผู้รับผิดชอบในห้อง (ต้องตรงกับ KC_POSITIONS ใน gas/Db.gs)
+  KC.POSITIONS = {
+    head: { label: 'หัวหน้าห้อง', recorder: true, duty: 'ดูแลภาพรวมของห้อง ประสานครูที่ปรึกษา และบันทึกการบ้านจากคาบ' },
+    deputy: { label: 'รองหัวหน้าห้อง', recorder: true, duty: 'ช่วยหัวหน้าห้อง และบันทึกการบ้านแทนเมื่อหัวหน้าไม่อยู่' },
+    secretary: { label: 'เลขานุการ', recorder: true, duty: 'จดบันทึกประชุมและประกาศของห้อง และบันทึกการบ้านจากคาบ' },
+    academic: { label: 'ฝ่ายวิชาการ', recorder: true, duty: 'ติดตามงานและการบ้านของเพื่อน และบันทึกการบ้านจากคาบ' },
+    treasurer: { label: 'เหรัญญิก', recorder: false, duty: 'ดูแลเงินห้อง เก็บและจดรายรับรายจ่าย (ระบบเงินห้องอยู่ในระยะถัดไป)' },
+    activity: { label: 'ฝ่ายกิจกรรม', recorder: false, duty: 'ประสานกิจกรรมของห้องและโรงเรียน' },
+    discipline: { label: 'สารวัตรนักเรียน', recorder: false, duty: 'ดูแลระเบียบวินัยและความเรียบร้อยของห้อง' },
+    work: { label: 'ฝ่ายการงาน', recorder: false, duty: 'ดูแลความสะอาดและเวรประจำวันของห้อง' }
+  };
+  KC.posChips = function (list, cls) {
+    return (list || []).map(function (k) { return KC.POSITIONS[k] ? ' <span class="chip ' + (cls || 'info') + '">' + KC.esc(KC.POSITIONS[k].label) + '</span>' : ''; }).join('');
+  };
   KC.initial = function (s) { s = String(s || '').replace(/^(ด\.ช\.|ด\.ญ\.|นาย|นางสาว|นาง)\s*/, ''); return s.slice(0, 4); };
   KC.stateChip = function (state, label) {
     var cls = { confirmed: 'ok', submitted: 'warn', returned: 'bad', overdue: 'bad', todo: 'grey' }[state] || 'grey';
