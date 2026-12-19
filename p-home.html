@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — ผู้ปกครอง</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('parent');
+KC.mobileTop('parent'); KC.pillNav('parent', 'p-home');
+var E = KC.esc, app = KC.$('#app');
+KC.api('pHome').then(function (d) {
+  var s = d.summary, st = d.student;
+  var h = '<div class="hero"><div class="row" style="flex-wrap:nowrap"><span class="avatar" style="width:52px;height:52px;border-radius:26px;background:#fff;color:#1d4ed8;font-size:15px">' + E(st.nickname || KC.initial(st.name)) + '</span><div><div style="font-size:18px;font-weight:800">' + E(st.name) + '</div><div class="sub">' + E(d.className) + ' เลขที่ ' + E(st.no) + ' · ภาคเรียนที่ ' + E(d.term) + '</div></div></div>' +
+    '<div class="grid3" style="margin-top:12px"><div class="stat"><b>' + s.rate + '%</b><span>ส่งการบ้าน</span></div><div class="stat"><b>' + (s.overdue + s.returned) + '</b><span>ค้างส่ง</span></div><div class="stat"><b>' + s.confirmed + '</b><span>ครูยืนยันแล้ว</span></div></div></div>';
+  if (d.overdue.length) {
+    h += '<div class="card" style="border-color:#fca5a5"><div class="between"><h2 style="color:#b91c1c">การบ้านค้าง ' + d.overdue.length + ' ชิ้น</h2><a href="p-homework.html" class="small" style="color:#1d4ed8;font-weight:600">ดูทั้งหมด ›</a></div><div class="list">';
+    d.overdue.forEach(function (x) { h += '<div class="item"><div class="grow"><div class="t1">' + E(x.subjectName + ' · ' + x.title) + '</div><div class="t2">กำหนดส่ง ' + KC.fmtDate(x.dueDate, true) + '</div></div>' + KC.stateChip(x.state, x.stateLabel) + '</div>'; });
+    h += '</div></div>';
+  } else {
+    h += '<div class="card" style="border-color:#bbf7d0"><b style="color:#166534">ไม่มีการบ้านค้าง</b><div class="t2">' + E(st.nickname || st.name) + 'ส่งการบ้านที่ครบกำหนดแล้วทุกชิ้น</div></div>';
+  }
+  h += '<div class="card"><h2>การบ้านที่กำลังจะถึงกำหนด</h2><div class="list">';
+  if (!d.upcoming.length) h += '<div class="empty">ไม่มีการบ้านที่รอส่ง</div>';
+  d.upcoming.forEach(function (x) { h += '<div class="item">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) + '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectName) + ' · ส่ง ' + KC.fmtDate(x.dueDate, true) + '</div></div></div>'; });
+  h += '</div></div>';
+  if (d.teacherName) h += '<div class="card row" style="flex-wrap:nowrap"><span class="avatar">ครู</span><div class="grow"><div class="t1">' + E(d.teacherName) + '</div><div class="t2">ครูที่ปรึกษา ' + E(d.className) + '</div></div></div>';
+  app.innerHTML = h;
+}).catch(function (e) { KC.fail(app, e); });
+</script>
+</body>
+</html>

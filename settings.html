@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — ตั้งค่า</title>
+</head>
+<body>
+<main class="wrap" id="app" style="max-width:820px"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('teacher');
+KC.teacherNav('settings');
+var E = KC.esc, app = KC.$('#app');
+
+Promise.all([KC.api('dashboard'), KC.api('timetableGet')]).then(function (r) {
+  var d = r[0], tt = r[1];
+  KC.setTerm(d.term);
+  var h = '<h1>ตั้งค่า</h1>';
+  h += '<form class="card stack" id="cls"><h2>ห้องเรียนและภาคเรียน</h2><div class="grid2"><label class="f">ชื่อห้อง<input class="in" name="className" value="' + E(d.className) + '" placeholder="ม.4/2"></label>' +
+    '<label class="f">ภาคเรียนปัจจุบัน<input class="in" name="term" value="' + E(d.term) + '" placeholder="2/2569" pattern="\\d/\\d{4}"></label></div>' +
+    '<div class="small muted">เปลี่ยนภาคเรียนแล้ว ตารางเรียนและสมุดการบ้านจะแสดงของภาคเรียนใหม่ ข้อมูลภาคเรียนเดิมยังอยู่ครบในชีต</div><div><button class="btn primary" id="go1">บันทึก</button></div></form>';
+  h += '<form class="card stack" id="per"><h2>คาบเรียน</h2><div class="small muted">ใช้ในตารางเรียนและหน้าบันทึกการบ้านของหัวหน้าห้อง คาบ 0 คือโฮมรูม</div><table class="tbl"><thead><tr><th>คาบ</th><th>เริ่ม</th><th>สิ้นสุด</th><th>ชื่อ (ถ้ามี)</th><th></th></tr></thead><tbody id="rows">' +
+    tt.periods.map(row).join('') + '</tbody></table><div class="row"><button type="button" class="btn" id="addRow">+ เพิ่มคาบ</button><button class="btn primary" id="go2">บันทึกคาบเรียน</button></div></form>';
+  h += '<div class="card stack small"><h2>การเข้าระบบ</h2><div>• ครูที่ปรึกษา: เพิ่มอีเมลของครูในชีต <b>Members</b></div><div>• นักเรียน: ใส่อีเมลโรงเรียนของนักเรียนในหน้านักเรียน</div><div>• ผู้ปกครอง: ออกรหัสและพิมพ์บัตรในหน้านักเรียน</div><div>• ครูผู้สอน: ส่งลิงก์จากหน้าลิงก์ครูผู้สอน</div></div>';
+  app.innerHTML = h;
+  KC.$('#cls').onsubmit = function (e) {
+    e.preventDefault(); var b = {}; new FormData(e.target).forEach(function (v, k) { b[k] = v; });
+    KC.busy(KC.$('#go1'), function () { return KC.api('settingsSave', b); }, 'บันทึกแล้ว').then(function () { KC.setTerm(b.term); }, function () {});
+  };
+  KC.$('#addRow').onclick = function () {
+    var n = KC.$$('#rows tr').length;
+    KC.$('#rows').insertAdjacentHTML('beforeend', row({ period: n, start: '', end: '', label: '' }));
+    bindDel();
+  };
+  bindDel();
+  KC.$('#per').onsubmit = function (e) {
+    e.preventDefault();
+    var periods = KC.$$('#rows tr').map(function (tr) {
+      var v = function (n) { return KC.$('[name=' + n + ']', tr).value.trim(); };
+      return { period: Number(v('period')), start: v('start'), end: v('end'), label: v('label') };
+    });
+    KC.busy(KC.$('#go2'), function () { return KC.api('periodsSave', { periods: periods }); }, 'บันทึกคาบเรียนแล้ว').catch(function () {});
+  };
+}).catch(function (e) { KC.fail(app, e); });
+
+function row(p) {
+  return '<tr><td><input class="in" name="period" type="number" min="0" max="12" style="width:70px" value="' + E(p.period) + '"></td><td><input class="in" name="start" type="time" value="' + E(p.start) + '" required></td><td><input class="in" name="end" type="time" value="' + E(p.end) + '" required></td><td><input class="in" name="label" value="' + E(p.label) + '" placeholder="เช่น โฮมรูม"></td><td><button type="button" class="btn sm danger" data-del aria-label="ลบคาบ">ลบ</button></td></tr>';
+}
+function bindDel() { KC.$$('[data-del]').forEach(function (b) { b.onclick = function () { b.closest('tr').remove(); }; }); }
+</script>
+</body>
+</html>

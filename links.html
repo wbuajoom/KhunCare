@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — ลิงก์ครูผู้สอน</title>
+<script src="assets/qrcode-generator.min.js"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('teacher');
+KC.teacherNav('links');
+var E = KC.esc, app = KC.$('#app');
+var S = { list: [], sel: '' };
+function url(s) { return KC.baseUrl() + 't.html#k=' + s.linkToken; }
+
+function load() {
+  return Promise.all([KC.api('subjectsList'), KC.api('me')]).then(function (r) {
+    S.list = r[0].subjects; if (!S.sel && S.list[0]) S.sel = S.list[0].subjectId; render();
+  }).catch(function (e) { KC.fail(app, e); });
+}
+
+function render() {
+  var h = '<div class="between"><div><h1>ลิงก์ให้ครูผู้สอนตรวจและยืนยันการบ้าน</h1><div class="small muted">ครูแต่ละวิชาได้ลิงก์ของตัวเอง กดแล้วเข้าตรวจได้เลย ไม่ต้องล็อกอินหรือใส่รหัส</div></div><button class="btn" id="copyAll">คัดลอกลิงก์ทุกวิชา</button></div>';
+  h += '<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">' +
+    step(1, 'ระบบสร้างลิงก์ให้ทุกวิชา', 'เพิ่มวิชาในหน้าตารางเรียน ระบบสร้างลิงก์ส่วนตัวให้อัตโนมัติ') +
+    step(2, 'ส่งให้ครูผู้สอนเป็นรายบุคคล', 'คัดลอกลิงก์ไปส่งในแชตของครูแต่ละคน หรือให้สแกน QR') +
+    step(3, 'ครูผู้สอนยืนยันงาน', 'เห็นเฉพาะวิชาตัวเองในห้องนี้ ยืนยันการบ้าน ตรวจหลักฐาน รับตัวเล่ม และลงนาม') + '</div>';
+  if (!S.list.length) { app.innerHTML = h + '<div class="card empty">ยังไม่มีวิชา <a class="btn soft" href="timetable.html">ไปเพิ่มวิชาในหน้าตารางเรียน</a></div>'; KC.$('#copyAll').disabled = true; return; }
+  h += '<div class="cols"><div class="main card flush"><table class="tbl"><thead><tr><th>วิชา / ครูผู้สอน</th><th>สถานะลิงก์</th><th style="text-align:center">รอยืนยัน</th><th style="text-align:center">รอตรวจ</th><th style="text-align:center">ค้างส่ง</th><th style="text-align:right">เปิดล่าสุด</th></tr></thead><tbody>';
+  S.list.forEach(function (s) {
+    var st = s.linkOpenedAt ? ['ใช้งานอยู่', 'ok'] : s.linkSentAt ? ['ส่งแล้ว ยังไม่เปิด', 'info'] : ['ยังไม่ได้ส่ง', 'grey'];
+    h += '<tr class="click' + (s.subjectId === S.sel ? ' sel' : '') + '" data-id="' + E(s.subjectId) + '" tabindex="0"><td><div class="row" style="flex-wrap:nowrap;gap:10px"><span class="badge" style="background:' + E(s.color || '#dbeafe') + '">' + E(String(s.name).slice(0, 1)) + '</span><div><b>' + E(s.code + ' ' + s.name) + '</b><div class="t2">' + E(s.teacherName || 'ยังไม่ระบุครู') + '</div></div></div></td>' +
+      '<td><span class="chip ' + st[1] + '">' + st[0] + '</span></td><td style="text-align:center;font-weight:700;color:' + (s.pendingHw ? '#92400e' : '#64748b') + '">' + s.pendingHw + '</td>' +
+      '<td style="text-align:center;font-weight:700;color:' + (s.waitingReview ? '#92400e' : '#64748b') + '">' + s.waitingReview + '</td><td style="text-align:center;font-weight:700;color:' + (s.overdueCount ? '#b91c1c' : '#64748b') + '">' + s.overdueCount + '</td>' +
+      '<td style="text-align:right" class="small">' + (s.linkOpenedAt ? KC.fmtDate(s.linkOpenedAt) + ' ' + KC.fmtTime(s.linkOpenedAt) : '—') + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="side">' + panel() + '</div></div>';
+  app.innerHTML = h;
+  KC.$$('[data-id]').forEach(function (tr) { tr.onclick = function () { S.sel = tr.dataset.id; render(); }; tr.onkeydown = function (e) { if (e.key === 'Enter') tr.click(); }; });
+  KC.$('#copyAll').onclick = function () {
+    var text = S.list.map(function (s) { return s.code + ' ' + s.name + ' (' + (s.teacherName || '') + ')\n' + url(s); }).join('\n\n');
+    copy(text, 'คัดลอกลิงก์ทุกวิชาแล้ว');
+  };
+  var s = S.list.find(function (x) { return x.subjectId === S.sel; });
+  if (!s) return;
+  KC.$('#copy').onclick = function () { copy(url(s), 'คัดลอกลิงก์แล้ว'); markSent(s); };
+  KC.$('#share').onclick = function () {
+    var data = { title: 'ลิงก์ตรวจการบ้าน ' + s.name, text: 'ลิงก์ตรวจและยืนยันการบ้านวิชา' + s.name + ' (ลิงก์ส่วนตัว กรุณาอย่าส่งต่อ)', url: url(s) };
+    if (navigator.share) navigator.share(data).then(function () { markSent(s); }, function () {}); else { copy(url(s), 'คัดลอกลิงก์แล้ว'); markSent(s); }
+  };
+  KC.$('#reissue').onclick = function () {
+    KC.modal('<h2>ปิดลิงก์เดิมและออกลิงก์ใหม่?</h2><div class="small muted">ลิงก์เดิมของ ' + E(s.teacherName || s.name) + ' จะใช้ไม่ได้ทันที ต้องส่งลิงก์ใหม่ให้ครูอีกครั้ง</div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn danger" id="yes">ออกลิงก์ใหม่</button></div>', function (m, close) {
+      KC.$('#yes', m).onclick = function () { KC.busy(KC.$('#yes', m), function () { return KC.api('subjectLinkIssue', { subjectId: s.subjectId }); }, 'ออกลิงก์ใหม่แล้ว').then(function () { close(); load(); }, function () {}); };
+    });
+  };
+}
+
+function panel() {
+  var s = S.list.find(function (x) { return x.subjectId === S.sel; });
+  if (!s) return '';
+  var u = url(s);
+  return '<div class="card stack"><div class="row" style="flex-wrap:nowrap"><span class="badge" style="background:' + E(s.color || '#dbeafe') + '">' + E(String(s.name).slice(0, 1)) + '</span><div><h2>' + E(s.name) + '</h2><div class="t2">' + E((s.teacherName || '') + ' · ' + s.code) + '</div></div></div>' +
+    '<div class="row" style="flex-wrap:nowrap;align-items:flex-start">' + KC.qrSvg(u, 120) + '<div class="small" style="min-width:0"><div class="muted">ลิงก์</div><div style="color:#1d4ed8;font-weight:600;word-break:break-all">' + E(u.replace(/^https?:\/\//, '').slice(0, 60)) + '…</div>' +
+    '<div class="muted" style="margin-top:6px">ส่งให้</div>' + (s.linkSentAt ? 'คัดลอก/แชร์แล้ว ' + KC.fmtDate(s.linkSentAt) : 'ยังไม่ได้ส่ง') + '<div class="muted" style="margin-top:6px">เปิดดูแล้ว</div>' + (s.linkOpenCount || 0) + ' ครั้ง</div></div>' +
+    '<div class="grid2"><button class="btn" id="copy">คัดลอกลิงก์</button><button class="btn primary" id="share">แชร์ลิงก์</button></div>' +
+    '<div class="banner info small"><b style="color:#1e293b">ครูผู้สอนเห็นอะไรบ้าง</b><br>✓ การบ้านวิชา' + E(s.name) + 'ของห้องนี้ และหลักฐานที่นักเรียนส่ง<br>✓ ยืนยันการบ้านที่หัวหน้าห้องบันทึก · ยืนยันการส่ง · ส่งกลับแก้ · ลงนาม<br>✕ ไม่เห็นข้อมูลผู้ปกครอง หรือวิชาอื่น<br>ลิงก์สุ่มยาวเดาไม่ได้ ถ้าหลุดไป กดปิดลิงก์แล้วส่งใหม่ได้ทันที</div>' +
+    '<div class="row"><a class="btn soft" style="flex:1" target="_blank" rel="noopener" href="' + E(u) + '">เปิดดูหน้าครูผู้สอน</a><button class="btn danger" id="reissue">ปิดลิงก์และออกใหม่</button></div></div>';
+}
+
+function step(n, t, d) { return '<div class="banner info" style="display:flex;gap:12px;padding:14px 16px"><span style="flex:none;width:32px;height:32px;border-radius:16px;background:#1d4ed8;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">' + n + '</span><div><b style="color:#1e293b">' + t + '</b><div class="small">' + d + '</div></div></div>'; }
+function copy(text, msg) {
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { KC.toast(msg); }, function () {
+    KC.modal('<h2>คัดลอกลิงก์</h2><textarea class="in" style="min-height:120px" readonly>' + E(text) + '</textarea><button class="btn" data-close>ปิด</button>', function (m) { KC.$('textarea', m).select(); });
+  });
+}
+function markSent(s) { if (!s.linkSentAt) KC.api('subjectLinkSent', { subjectId: s.subjectId }).then(function () { s.linkSentAt = new Date().toISOString(); }, function () {}); }
+
+load();
+</script>
+</body>
+</html>

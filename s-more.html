@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — เพิ่มเติม</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-more');
+var E = KC.esc, app = KC.$('#app');
+KC.api('sProfile').then(function (r) {
+  var s = r.student;
+  var row = function (href, title, sub, chip) { return '<a class="item" href="' + href + '" style="padding:12px 14px"><div class="grow"><div class="t1">' + title + '</div><div class="t2">' + sub + '</div></div>' + (chip || '') + KC.icon('chev') + '</a>'; };
+  app.innerHTML = '<div class="card row" style="flex-wrap:nowrap"><span class="avatar" style="width:52px;height:52px;border-radius:26px;font-size:15px">' + E(s.nickname || KC.initial(s.name)) + '</span><div><h2>' + E(s.name) + '</h2><div class="t2">' + E(r.className) + ' · เลขที่ ' + E(s.no) + ' · ภาคเรียน ' + E(r.term) + '</div><div class="t2">' + E(s.email) + '</div></div></div>' +
+    '<div class="small muted" style="font-weight:600;margin:4px 4px -4px">ห้องเรียน</div><div class="card flush list">' +
+    row('s-homework.html', 'ส่งหลักฐานการบ้าน', 'ถ่ายรูปสมุดหรือแนบไฟล์') +
+    (s.isRep ? row('s-rep.html', 'บันทึกการบ้านประจำวัน', 'จดการบ้านจากแต่ละคาบให้เพื่อน', '<span class="chip warn">ตัวแทนห้อง</span>') : '') +
+    row('s-timetable.html', 'ตารางเรียน', 'รหัสวิชา ห้องเรียน และครูผู้สอนทุกคาบ') + '</div>' +
+    '<div class="small muted" style="font-weight:600;margin:4px 4px -4px">บัญชี</div><div class="card flush list"><button class="item" style="padding:12px 14px;border:none;background:#fff;width:100%;text-align:left" onclick="KC.logout()"><div class="grow t1" style="color:#b91c1c">ออกจากระบบ</div></button></div>';
+}).catch(function (e) { KC.fail(app, e); });
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — การบ้านของลูก</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('parent');
+KC.mobileTop('parent'); KC.pillNav('parent', 'p-homework');
+var E = KC.esc, app = KC.$('#app'), tab = 'all', data;
+KC.api('pHomework').then(function (r) { data = r; render(); }).catch(function (e) { KC.fail(app, e); });
+function render() {
+  var s = data.summary;
+  var g = { all: data.homework, todo: data.homework.filter(function (x) { return ['overdue', 'returned', 'todo'].indexOf(x.state) >= 0; }), done: data.homework.filter(function (x) { return x.state === 'submitted' || x.state === 'confirmed'; }) };
+  var h = '<div><h1>การบ้านของลูก</h1><div class="small muted">ส่งแล้ว ' + (s.submitted + s.confirmed) + ' · ส่งช้า ' + s.late + ' · ค้าง ' + (s.overdue + s.returned) + '</div></div><div class="seg">' +
+    [['all', 'ทั้งหมด'], ['todo', 'ค้างส่ง'], ['done', 'ส่งแล้ว']].map(function (t) { return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+  if (!g[tab].length) h += '<div class="card empty">ไม่มีรายการ</div>';
+  g[tab].forEach(function (x) {
+    var sub = x.submission;
+    h += '<div class="card stack" style="gap:8px"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) + '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectName) + ' · กำหนดส่ง ' + KC.fmtDate(x.dueDate, true) + '</div></div>' + KC.stateChip(x.state, x.stateLabel) + '</div>' +
+      '<div class="between small" style="background:#f8fafc;border-radius:10px;padding:8px 10px"><span>' + (sub ? ({ photo: 'รูปถ่าย', file: 'ไฟล์', inperson: 'ส่งตัวเล่มกับครู' }[sub.method] || '') + ' · ' + KC.fmtDate(sub.submittedAt) : 'ยังไม่มีหลักฐาน') +
+      (sub && sub.fileIds.length ? ' <button class="btn sm" data-file="' + E(sub.fileIds[0]) + '">ดู</button>' : '') + '</span><span style="' + (x.signedBy ? 'color:#166534;font-weight:600' : 'color:#64748b') + '">' + (x.signedBy ? 'ลงนาม: ' + E(x.signedBy) : 'รอครูตรวจ') + '</span></div></div>';
+  });
+  app.innerHTML = h;
+  KC.$$('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.dataset.t; render(); }; });
+  KC.$$('[data-file]').forEach(function (b) { b.onclick = function () { KC.openFile(b.dataset.file); }; });
+}
+</script>
+</body>
+</html>

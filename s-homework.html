@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — การบ้านของฉัน</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-homework');
+var E = KC.esc, app = KC.$('#app'), tab = 'todo', data;
+KC.api('sHomework').then(function (r) { data = r; render(); }).catch(function (e) { KC.fail(app, e); });
+function render() {
+  var s = data.summary;
+  var groups = { all: data.homework, todo: data.homework.filter(function (x) { return ['todo', 'overdue', 'returned'].indexOf(x.state) >= 0; }), done: data.homework.filter(function (x) { return x.state === 'submitted' || x.state === 'confirmed'; }) };
+  var h = '<div><h1>การบ้านของฉัน</h1><div class="small muted">ค้าง ' + (s.todo + s.overdue + s.returned) + ' · ส่งแล้ว ' + (s.submitted + s.confirmed) + ' · ส่งช้า ' + s.late + '</div></div>' +
+    '<div class="seg">' + [['todo', 'ยังไม่ส่ง'], ['done', 'ส่งแล้ว'], ['all', 'ทั้งหมด']].map(function (t) { return '<button data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + ' ' + groups[t[0]].length + '</button>'; }).join('') + '</div>';
+  if (!groups[tab].length) h += '<div class="card empty">ไม่มีรายการ</div>';
+  groups[tab].forEach(function (x) {
+    h += '<a class="card stack" style="gap:8px" href="s-submit.html?hw=' + encodeURIComponent(x.hwId) + '"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) +
+      '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectName + ' · ' + x.teacherName) + '</div></div>' + KC.stateChip(x.state, x.stateLabel) + '</div>' +
+      (x.detail ? '<div class="small" style="color:#475569">' + E(x.detail) + '</div>' : '') +
+      '<div class="between small"><span>กำหนดส่ง <b>' + KC.fmtDate(x.dueDate, true) + '</b></span>' + (x.status === 'pending' ? '<span class="chip warn">รอครูยืนยัน</span>' : (x.signedBy ? '<span style="color:#166534;font-weight:600">ลงนาม: ' + E(x.signedBy) + '</span>' : '')) + '</div>' +
+      (x.state === 'returned' && x.submission ? '<div class="banner warn">ครูให้แก้: ' + E(x.submission.reviewNote) + '</div>' : '') + '</a>';
+  });
+  app.innerHTML = h;
+  KC.$$('[data-t]').forEach(function (b) { b.onclick = function () { tab = b.dataset.t; render(); }; });
+}
+</script>
+</body>
+</html>

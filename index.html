@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — เข้าสู่ระบบ</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+.login-hero{background:linear-gradient(160deg,#1d4ed8,#2563eb);color:#fff;padding:36px 20px 72px;text-align:center}
+.login-hero .logo{width:64px;height:64px;margin:0 auto 12px;background:#fff;border-radius:18px;display:flex;align-items:center;justify-content:center}
+.login-hero .logo svg{width:44px;height:44px}
+.login-box{max-width:440px;margin:-48px auto 24px;padding:0 16px;display:flex;flex-direction:column;gap:12px}
+.code-boxes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.code-boxes input{height:52px;text-align:center;font-size:22px;font-weight:700;border:1px solid #cbd5e1;border-radius:10px;width:100%}
+#gbtn{display:flex;justify-content:center;min-height:44px}
+</style>
+</head>
+<body>
+<div class="login-hero">
+  <div class="logo" id="logo"></div>
+  <h1 style="font-size:26px">คุณแคร์</h1>
+  <div style="color:#dbeafe;font-size:14px">ระบบดูแลห้องเรียนของครูที่ปรึกษา</div>
+</div>
+<main class="login-box">
+  <div id="msg" class="hidden"></div>
+  <div class="card stack">
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" id="tabG" class="on" aria-selected="true">ครู / นักเรียน</button>
+      <button type="button" role="tab" id="tabP" aria-selected="false">ผู้ปกครอง</button>
+    </div>
+
+    <section id="paneG" class="stack">
+      <div class="small muted">ครูที่ปรึกษาและนักเรียน เข้าด้วยบัญชี Google ของโรงเรียน</div>
+      <div id="gbtn"></div>
+      <div id="gNote" class="small muted" style="text-align:center"></div>
+    </section>
+
+    <section id="paneP" class="stack hidden">
+      <div class="small muted">ใช้เลขประจำตัวนักเรียนและรหัสผู้ปกครอง 6 หลักบนบัตรที่ครูที่ปรึกษาให้ ไม่ต้องใช้อีเมล</div>
+      <form id="pForm" class="stack" autocomplete="off">
+        <label class="f">เลขประจำตัวนักเรียน
+          <input class="in" id="pSid" inputmode="numeric" pattern="[0-9]*" maxlength="10" required></label>
+        <div class="f" style="font-size:13px;color:var(--ink-2);font-weight:600">รหัสผู้ปกครอง 6 หลัก
+          <div class="code-boxes" id="codeBoxes"></div></div>
+        <label class="row small" style="gap:8px;min-height:44px"><input type="checkbox" id="pRemember" checked style="width:20px;height:20px"> จำเครื่องนี้ไว้ 90 วัน ไม่ต้องใส่รหัสซ้ำ</label>
+        <button class="btn primary lg block" id="pGo" type="submit">เข้าสู่ระบบ</button>
+      </form>
+    </section>
+  </div>
+  <div class="card small muted"><b style="color:var(--ink)">ไม่มีรหัส หรือทำบัตรหาย?</b><br>ติดต่อครูที่ปรึกษาเพื่อขอรหัสใหม่ รหัสเดิมจะใช้ไม่ได้ทันที</div>
+</main>
+<script>
+(function () {
+  var $ = KC.$;
+  $('#logo').innerHTML = KC.LOGO;
+
+  // เข้าระบบอยู่แล้ว → ไปหน้าของบทบาทนั้น
+  var u = KC.user();
+  if (u && localStorage.getItem('kc_token') && !KC.param('expired')) { location.replace(KC.homeFor(u.role)); return; }
+  if (KC.param('expired')) show('หมดเวลาการเข้าระบบ กรุณาเข้าใหม่อีกครั้ง', 'warn');
+
+  function show(text, kind) { var m = $('#msg'); m.className = 'banner ' + (kind || 'info'); m.textContent = text; }
+  function go(res) {
+    KC.setSession(res.token, res.user);
+    var next = KC.param('next');
+    location.replace(next && /^[\w-]+\.html$/.test(next) && res.user.role === 'teacher' ? next : KC.homeFor(res.user.role));
+  }
+
+  // แท็บ
+  function tab(p) {
+    $('#tabG').classList.toggle('on', !p); $('#tabP').classList.toggle('on', p);
+    $('#tabG').setAttribute('aria-selected', !p); $('#tabP').setAttribute('aria-selected', p);
+    $('#paneG').classList.toggle('hidden', p); $('#paneP').classList.toggle('hidden', !p);
+  }
+  $('#tabG').onclick = function () { tab(false); };
+  $('#tabP').onclick = function () { tab(true); };
+
+  // ช่องรหัส 6 หลัก
+  var boxes = $('#codeBoxes');
+  for (var i = 0; i < 6; i++) boxes.insertAdjacentHTML('beforeend', '<input inputmode="numeric" maxlength="1" aria-label="รหัสหลักที่ ' + (i + 1) + '">');
+  var ins = KC.$$('input', boxes);
+  ins.forEach(function (el, i) {
+    el.addEventListener('input', function () {
+      var v = el.value.replace(/\D/g, '');
+      if (v.length > 1) { fill(v, i); return; }
+      el.value = v;
+      if (v && ins[i + 1]) ins[i + 1].focus();
+    });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Backspace' && !el.value && ins[i - 1]) ins[i - 1].focus(); });
+    el.addEventListener('paste', function (e) { e.preventDefault(); fill((e.clipboardData.getData('text') || '').replace(/\D/g, ''), 0); });
+  });
+  function fill(v, from) { for (var j = 0; j < 6 - from; j++) if (v[j] !== undefined) ins[from + j].value = v[j]; (ins[Math.min(5, from + v.length)]).focus(); }
+
+  // ลิงก์จาก QR บนบัตร: index.html?sid=669014#c=123456
+  var qsid = KC.param('sid'), qcode = (/[#&]c=(\d{6})/.exec(location.hash) || [])[1];
+  if (qsid) { tab(true); $('#pSid').value = qsid; if (qcode) fill(qcode, 0); history.replaceState(null, '', location.pathname); }
+
+  $('#pForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = ins.map(function (x) { return x.value; }).join('');
+    KC.busy($('#pGo'), function () {
+      return KC.api('parentLogin', { studentId: $('#pSid').value.trim(), code: code, remember: $('#pRemember').checked, device: navigator.userAgent.slice(0, 120), token: '' });
+    }).then(go, function () {});
+  });
+
+  // Google
+  function initGoogle() {
+    var cfg = window.KC_CONFIG || {};
+    if (window.KC_DEMO) { return demoButtons(); }
+    if (!cfg.GOOGLE_CLIENT_ID) { $('#gNote').textContent = 'ยังไม่ได้ตั้งค่า GOOGLE_CLIENT_ID ใน kc-config.js'; return; }
+    if (!window.google || !google.accounts) { setTimeout(initGoogle, 300); return; }
+    google.accounts.id.initialize({
+      client_id: cfg.GOOGLE_CLIENT_ID,
+      callback: function (r) {
+        $('#gNote').textContent = 'กำลังตรวจสอบ…';
+        KC.api('login', { idToken: r.credential, device: navigator.userAgent.slice(0, 120), token: '' })
+          .then(go, function (e) { $('#gNote').textContent = ''; show(e.message, 'warn'); });
+      }
+    });
+    google.accounts.id.renderButton($('#gbtn'), { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'th', width: 300 });
+  }
+  function demoButtons() {
+    $('#gbtn').innerHTML = '<div class="stack" style="width:100%"><button class="btn block" data-as="gTeacher">ทดลองเป็นครูที่ปรึกษา</button><button class="btn block" data-as="gTon">ทดลองเป็นหัวหน้าห้อง (ต้น)</button><button class="btn block" data-as="gPrang">ทดลองเป็นนักเรียน (ปราง)</button></div>';
+    $('#gNote').textContent = 'โหมดทดลอง: ข้อมูลอยู่ในเครื่องนี้เท่านั้น ผู้ปกครองใช้เลข 669014 รหัส 123456';
+    KC.$$('[data-as]').forEach(function (b) {
+      b.onclick = function () { KC.busy(b, function () { return KC.api('login', { idToken: b.dataset.as, token: '' }); }).then(go, function () {}); };
+    });
+  }
+  initGoogle();
+})();
+</script>
+</body>
+</html>

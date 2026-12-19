@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — หน้าแรก</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-home');
+var E = KC.esc, app = KC.$('#app');
+KC.api('sHome').then(function (d) {
+  var s = d.summary;
+  var h = '<div class="hero"><div class="sub">' + E(d.className) + ' · ' + KC.fmtDate(d.today, true) + '</div><div style="font-size:22px;font-weight:800">สวัสดี ' + E(me.nickname || me.name) + '</div>' +
+    '<div class="grid3" style="margin-top:10px"><div class="stat"><b>' + (s.todo + s.overdue + s.returned) + '</b><span>การบ้านค้าง</span></div><div class="stat"><b>' + s.rate + '%</b><span>ส่งการบ้าน</span></div><div class="stat"><b>' + s.confirmed + '</b><span>ครูยืนยันแล้ว</span></div></div></div>';
+  if (me.isRep) h += '<a class="banner warn" href="s-rep.html" style="display:flex;justify-content:space-between;align-items:center"><span><b>หัวหน้าห้อง</b> · บันทึกการบ้านวันนี้แล้ว ' + d.todayRecorded + '/' + d.todayPeriods + ' คาบ</span>' + KC.icon('chev') + '</a>';
+  h += '<div class="card"><div class="between"><h2>การบ้านที่ต้องส่ง</h2><a href="s-homework.html" class="small" style="color:#1d4ed8;font-weight:600">ดูทั้งหมด</a></div><div class="list">';
+  if (!d.todo.length) h += '<div class="empty">ไม่มีการบ้านค้าง เยี่ยมมาก!</div>';
+  d.todo.forEach(function (x) {
+    h += '<a class="item" href="s-submit.html?hw=' + encodeURIComponent(x.hwId) + '">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) + '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectName) + ' · ส่ง ' + KC.fmtDate(x.dueDate, true) + (x.status === 'pending' ? ' · รอครูยืนยัน' : '') + '</div></div>' + KC.stateChip(x.state, x.stateLabel) + '</a>';
+  });
+  h += '</div></div><a class="card between" href="s-timetable.html"><span><b>ตารางเรียนวันนี้</b><div class="t2">' + d.todayPeriods + ' คาบ · แตะเพื่อดูการบ้านแต่ละคาบ</div></span>' + KC.icon('chev') + '</a>';
+  app.innerHTML = h;
+}).catch(function (e) { KC.fail(app, e); });
+</script>
+</body>
+</html>

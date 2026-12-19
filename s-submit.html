@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — ส่งหลักฐานการบ้าน</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-homework');
+var E = KC.esc, app = KC.$('#app'), hwId = KC.param('hw'), files = [], method = 'photo', x;
+KC.api('sHomework').then(function (r) {
+  x = r.homework.find(function (h) { return h.hwId === hwId; });
+  if (!x) throw new Error('ไม่พบการบ้านนี้');
+  render();
+}).catch(function (e) { KC.fail(app, e); });
+function render() {
+  var h = '<a href="javascript:history.back()" class="small" style="color:#1d4ed8;font-weight:600">‹ ย้อนกลับ</a>';
+  h += '<div class="card stack" style="gap:8px"><div class="row" style="flex-wrap:nowrap">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) + '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectCode + ' ' + x.subjectName + ' · ' + x.teacherName) + '</div></div></div>' +
+    (x.detail ? '<div style="background:#f8fafc;border-radius:10px;padding:10px;white-space:pre-wrap">' + E(x.detail) + '</div>' : '') +
+    (x.photoIds.length ? '<div class="thumbs">' + x.photoIds.map(function (f, i) { return '<button class="thumb" data-file="' + E(f) + '">รูปกระดาน ' + (i + 1) + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="between small"><span>กำหนดส่ง <b>' + KC.fmtDate(x.dueDate, true) + '</b></span>' + KC.stateChip(x.state, x.stateLabel) + '</div></div>';
+  var sub = x.submission;
+  if (sub) {
+    h += '<div class="card stack"><h2>หลักฐานที่ส่งแล้ว</h2><div class="small muted">' + ({ photo: 'รูปถ่าย', file: 'ไฟล์', inperson: 'ส่งตัวเล่มกับครู' }[sub.method] || '') + ' · ' + KC.fmtDate(sub.submittedAt) + ' ' + KC.fmtTime(sub.submittedAt) + '</div>' +
+      (sub.fileIds.length ? '<div class="thumbs">' + sub.fileIds.map(function (f, i) { return '<button class="thumb" data-file="' + E(f) + '">ไฟล์ ' + (i + 1) + '</button>'; }).join('') + '</div>' : '') +
+      (sub.note ? '<div class="small">ข้อความถึงครู: ' + E(sub.note) + '</div>' : '') + (sub.reviewNote ? '<div class="banner ' + (sub.status === 'returned' ? 'warn' : 'info') + '">ครู: ' + E(sub.reviewNote) + '</div>' : '') + '</div>';
+  }
+  if (!sub || sub.status === 'returned' || sub.status === 'submitted') {
+    h += '<div class="card stack"><h2>' + (sub ? 'ส่งใหม่' : 'ส่งหลักฐาน') + '</h2><div class="row" style="gap:6px">' +
+      [['photo', 'ถ่ายรูปงาน'], ['file', 'แนบไฟล์'], ['inperson', 'ส่งตัวเล่มกับครู']].map(function (m) { return '<button class="btn sm' + (method === m[0] ? ' primary' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
+    if (method !== 'inperson') {
+      h += '<div class="thumbs" id="thumbs">' + files.map(function (f, i) { return '<div class="thumb" style="background-image:url(' + (f.dataUrl.indexOf('data:image') === 0 ? f.dataUrl : '') + ')" data-rm="' + i + '" title="แตะเพื่อลบ">' + (f.dataUrl.indexOf('data:image') === 0 ? '' : 'PDF') + '</div>'; }).join('') +
+        (files.length < 4 ? '<label class="thumb" style="border:1.5px dashed #93c5fd;background:#eff6ff;color:#1d4ed8;font-weight:700">+ เพิ่ม<input type="file" class="sr-only" id="pick" accept="' + (method === 'photo' ? 'image/*' : 'image/*,application/pdf') + '"' + (method === 'photo' ? ' capture="environment"' : '') + ' multiple></label>' : '') + '</div><div class="t2">แตะรูปเพื่อลบ · ได้สูงสุด 4 ไฟล์</div>';
+    } else {
+      h += '<div class="small muted">ใช้เมื่อส่งสมุดหรือชิ้นงานกับครูโดยตรง ครูผู้สอนจะกดยืนยันว่าได้รับแล้ว</div>';
+    }
+    h += '<label class="f">ข้อความถึงครู (ถ้ามี)<textarea class="in" id="note" maxlength="500" placeholder="เช่น ข้อ 14 ยังไม่แน่ใจค่ะ"></textarea></label><button class="btn primary lg block" id="send">ส่งการบ้าน</button></div>';
+  }
+  app.innerHTML = h;
+  KC.$$('[data-file]').forEach(function (b) { b.onclick = function () { KC.openFile(b.dataset.file); }; });
+  KC.$$('[data-m]').forEach(function (b) { b.onclick = function () { method = b.dataset.m; render(); }; });
+  KC.$$('[data-rm]').forEach(function (b) { b.onclick = function () { files.splice(Number(b.dataset.rm), 1); render(); }; });
+  if (KC.$('#pick')) KC.$('#pick').onchange = function (e) {
+    var picked = Array.prototype.slice.call(e.target.files).slice(0, 4 - files.length);
+    Promise.all(picked.map(function (f) { return KC.readFile(f, 1600); })).then(function (r) { files = files.concat(r); render(); }, function (err) { KC.toast(err.message, true); });
+  };
+  if (KC.$('#send')) KC.$('#send').onclick = function () {
+    var note = KC.$('#note').value;
+    KC.busy(KC.$('#send'), function () { return KC.api('sSubmit', { hwId: hwId, method: method, note: note, files: method === 'inperson' ? [] : files }); }, 'ส่งการบ้านแล้ว')
+      .then(function () { location.href = 's-homework.html'; }, function () {});
+  };
+}
+</script>
+</body>
+</html>

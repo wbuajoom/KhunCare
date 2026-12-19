@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — สมุดการบ้าน</title>
+</head>
+<body>
+<main class="wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('teacher');
+KC.teacherNav('homework');
+var E = KC.esc, app = KC.$('#app');
+var S = { list: [], subjects: [], filter: 'all', subject: '', sel: KC.param('hw'), roster: null, tt: null };
+var TODAY = KC.today();
+
+function load(keepSel) {
+  return Promise.all([KC.api('homeworkList'), S.tt ? Promise.resolve(S.tt) : KC.api('timetableGet')]).then(function (r) {
+    S.list = r[0].homework; S.subjects = r[0].subjects; S.tt = r[1]; KC.setTerm(r[0].term);
+    render();
+    if (S.sel) openHw(S.sel);
+    if (!keepSel && KC.param('new')) form({ subjectId: KC.param('subject'), date: KC.param('date') || TODAY, period: KC.param('period') });
+  }).catch(function (e) { KC.fail(app, e); });
+}
+
+function statusOf(x) {
+  if (x.status === 'rejected') return ['ไม่ใช่การบ้าน', 'grey'];
+  if (x.status === 'pending') return ['รอครูผู้สอนยืนยัน', 'warn'];
+  if (x.waitingReview) return ['หลักฐานรอตรวจ ' + x.waitingReview, 'info'];
+  if (x.dueDate < TODAY && x.submitted < x.total) return ['เลยกำหนด · ค้าง ' + (x.total - x.submitted), 'bad'];
+  return ['ยืนยันแล้ว', 'ok'];
+}
+
+function filtered() {
+  return S.list.filter(function (x) {
+    if (S.subject && x.subjectId !== S.subject) return false;
+    if (S.filter === 'pending') return x.status === 'pending';
+    if (S.filter === 'review') return x.waitingReview > 0;
+    if (S.filter === 'overdue') return x.status === 'confirmed' && x.dueDate < TODAY && x.submitted < x.total;
+    return x.status !== 'rejected' || S.filter === 'all';
+  });
+}
+
+function render() {
+  var cnt = { pending: 0, review: 0, overdue: 0 };
+  S.list.forEach(function (x) { if (x.status === 'pending') cnt.pending++; if (x.waitingReview) cnt.review++; if (x.status === 'confirmed' && x.dueDate < TODAY && x.submitted < x.total) cnt.overdue++; });
+  var h = '<div class="between"><div><h1>สมุดการบ้าน</h1><div class="small muted">หัวหน้าห้องบันทึกจากคาบ → ครูผู้สอนยืนยัน → นักเรียนส่งหลักฐาน → ครูผู้สอนตรวจและลงนาม</div></div><button class="btn primary" id="new">+ เพิ่มการบ้าน</button></div>';
+  h += '<div class="row"><div class="seg" style="flex:1;min-width:300px">' +
+    [['all', 'ทั้งหมด'], ['pending', 'รอยืนยัน ' + cnt.pending], ['review', 'รอตรวจ ' + cnt.review], ['overdue', 'เลยกำหนด ' + cnt.overdue]].map(function (t) {
+      return '<button data-f="' + t[0] + '" class="' + (S.filter === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+    }).join('') + '</div><select class="in" id="subjF" style="width:auto;min-width:200px" aria-label="กรองตามวิชา"><option value="">ทุกวิชา</option>' +
+    S.subjects.map(function (s) { return '<option value="' + E(s.subjectId) + '"' + (S.subject === s.subjectId ? ' selected' : '') + '>' + E(s.code + ' ' + s.name) + '</option>'; }).join('') + '</select></div>';
+  h += '<div class="cols"><div class="main card flush"><table class="tbl"><thead><tr><th>งาน</th><th>กำหนดส่ง</th><th style="text-align:center">ส่งแล้ว</th><th>สถานะ</th></tr></thead><tbody>';
+  var rows = filtered();
+  if (!rows.length) h += '<tr><td colspan="4" class="empty">ไม่มีรายการ</td></tr>';
+  rows.forEach(function (x) {
+    var st = statusOf(x);
+    h += '<tr class="click' + (x.hwId === S.sel ? ' sel' : '') + '" data-hw="' + E(x.hwId) + '" tabindex="0"><td><div class="row" style="gap:10px;flex-wrap:nowrap">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) +
+      '<div><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectCode + ' ' + x.subjectName) + ' · จากคาบ ' + KC.fmtDate(x.date, true) + (x.period !== '' ? ' คาบ ' + x.period : '') + '</div></div></div></td>' +
+      '<td style="white-space:nowrap">' + KC.fmtDate(x.dueDate, true) + '</td><td style="text-align:center"><b>' + x.submitted + '</b>/' + x.total + '</td><td><span class="chip ' + st[1] + '">' + E(st[0]) + '</span>' +
+      (x.signedBy ? '<div class="t2" style="color:#166534">ลงนาม: ' + E(x.signedBy) + '</div>' : '') + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="side" id="panel"><div class="card small muted">เลือกการบ้านเพื่อดูรายชื่อผู้ส่งและหลักฐาน</div></div></div>';
+  app.innerHTML = h;
+  KC.$('#new').onclick = function () { form({ date: TODAY }); };
+  KC.$('#subjF').onchange = function (e) { S.subject = e.target.value; render(); };
+  KC.$$('[data-f]').forEach(function (b) { b.onclick = function () { S.filter = b.dataset.f; render(); }; });
+  KC.$$('[data-hw]').forEach(function (tr) {
+    tr.onclick = function () { openHw(tr.dataset.hw); };
+    tr.onkeydown = function (e) { if (e.key === 'Enter') openHw(tr.dataset.hw); };
+  });
+}
+
+function openHw(id) {
+  S.sel = id;
+  KC.$$('[data-hw]').forEach(function (tr) { tr.classList.toggle('sel', tr.dataset.hw === id); });
+  var panel = KC.$('#panel');
+  panel.innerHTML = '<div class="card loading">กำลังโหลด…</div>';
+  KC.api('homeworkRoster', { hwId: id }).then(function (r) { S.roster = r; panelHtml(); }).catch(function (e) { KC.fail(panel, e); });
+}
+
+function panelHtml() {
+  var r = S.roster, x = r.homework, panel = KC.$('#panel');
+  var h = '<div class="card stack"><div class="between"><span class="chip info">' + E(x.subjectCode + ' ' + x.subjectName) + '</span><div class="row" style="gap:6px"><button class="btn sm" id="edit">แก้ไข</button><button class="btn sm danger" id="del">ลบ</button></div></div>' +
+    '<div><h2>' + E(x.title) + '</h2><div class="small muted">ส่ง ' + KC.fmtDate(x.dueDate, true) + ' · จากคาบ ' + KC.fmtDate(x.date, true) + (x.period !== '' ? ' คาบ ' + x.period : '') + ' · บันทึกโดย ' + E(x.createdByName) + '</div></div>' +
+    (x.detail ? '<div style="white-space:pre-wrap;background:#f8fafc;border-radius:10px;padding:10px">' + E(x.detail) + '</div>' : '') +
+    (x.photoIds.length ? '<div class="thumbs">' + x.photoIds.map(function (f, i) { return '<button class="thumb" data-file="' + E(f) + '">รูปกระดาน ' + (i + 1) + '</button>'; }).join('') + '</div>' : '');
+  if (x.status === 'pending') h += '<div class="banner warn">รอครูผู้สอนยืนยัน ครูที่ปรึกษายืนยันแทนได้<div class="row" style="margin-top:8px"><button class="btn sm primary" id="confirm">ยืนยันการบ้าน</button><button class="btn sm" id="reject">ไม่ใช่การบ้าน</button></div></div>';
+  if (x.status === 'rejected') h += '<div class="banner info">ทำเครื่องหมายว่าไม่ใช่การบ้าน นักเรียนไม่เห็นรายการนี้ <button class="btn sm" id="confirm">กลับเป็นการบ้าน</button></div>';
+  if (r.signoff) h += '<div class="banner info" style="color:#166534">ลงนามรับรองโดย ' + E(r.signoff.signerName) + ' · ' + KC.fmtDate(r.signoff.signedAt) + ' ' + KC.fmtTime(r.signoff.signedAt) + '</div>';
+  var c = { confirmed: 0, submitted: 0, returned: 0, overdue: 0, todo: 0 };
+  r.roster.forEach(function (s) { c[s.state]++; });
+  h += '<div class="row small" style="gap:6px"><span class="chip ok">ยืนยันแล้ว ' + c.confirmed + '</span><span class="chip warn">รอตรวจ ' + c.submitted + '</span><span class="chip bad">ยังไม่ส่ง ' + (c.overdue + c.todo) + '</span>' + (c.returned ? '<span class="chip bad">ส่งกลับแก้ ' + c.returned + '</span>' : '') + '</div><div class="list">';
+  r.roster.forEach(function (s) {
+    h += '<div class="item" style="flex-wrap:wrap"><span class="avatar">' + E(s.no || '') + '</span><div class="grow"><div class="t1">' + E(s.nickname ? s.nickname + ' · ' + s.name : s.name) + '</div><div class="t2">' +
+      (s.submittedAt ? ({ photo: 'รูปถ่าย', file: 'ไฟล์', inperson: 'ส่งตัวเล่ม' }[s.method] || '') + ' · ' + KC.fmtDate(s.submittedAt) + ' ' + KC.fmtTime(s.submittedAt) : '') + (s.note ? ' · "' + E(s.note) + '"' : '') + (s.reviewNote ? ' · ครู: ' + E(s.reviewNote) : '') + '</div></div>' +
+      KC.stateChip(s.state, s.stateLabel) + '<div class="row" style="gap:6px;width:100%;justify-content:flex-end">' +
+      s.fileIds.map(function (f, i) { return '<button class="btn sm" data-file="' + E(f) + '">หลักฐาน ' + (i + 1) + '</button>'; }).join('') +
+      (s.state === 'submitted' ? '<button class="btn sm danger" data-rev="return" data-sid="' + E(s.studentId) + '">ส่งกลับแก้</button><button class="btn sm primary" data-rev="confirm" data-sid="' + E(s.studentId) + '">ยืนยัน</button>' : '') +
+      (s.state === 'todo' || s.state === 'overdue' || s.state === 'returned' ? '<button class="btn sm" data-rev="received" data-sid="' + E(s.studentId) + '">รับตัวเล่มแล้ว</button>' : '') + '</div></div>';
+  });
+  h += '</div></div>';
+  panel.innerHTML = h;
+  KC.$$('[data-file]', panel).forEach(function (b) { b.onclick = function () { KC.openFile(b.dataset.file); }; });
+  var $ = function (s) { return KC.$(s, panel); };
+  if ($('#confirm')) $('#confirm').onclick = function () { setStatus('confirmed', $('#confirm')); };
+  if ($('#reject')) $('#reject').onclick = function () { setStatus('rejected', $('#reject')); };
+  $('#edit').onclick = function () { form(x); };
+  $('#del').onclick = function () {
+    KC.modal('<h2>ลบการบ้านนี้?</h2><div class="small muted">การส่งงานของนักเรียนในงานนี้จะถูกลบด้วย ไฟล์หลักฐานยังอยู่ใน Google Drive</div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn danger" id="yes">ลบ</button></div>', function (m, close) {
+      KC.$('#yes', m).onclick = function () { KC.busy(KC.$('#yes', m), function () { return KC.api('homeworkDelete', { hwId: x.hwId }); }, 'ลบแล้ว').then(function () { close(); S.sel = ''; load(true); }, function () {}); };
+    });
+  };
+  KC.$$('[data-rev]', panel).forEach(function (b) {
+    b.onclick = function () {
+      var decision = b.dataset.rev, sid = b.dataset.sid;
+      var run = function (note) { return KC.busy(b, function () { return KC.api('homeworkReview', { hwId: x.hwId, studentId: sid, decision: decision, note: note || '' }); }).then(function () { openHw(x.hwId); load(true); }, function () {}); };
+      if (decision !== 'return') return run();
+      KC.modal('<h2>ส่งกลับให้แก้</h2><label class="f">บอกนักเรียนว่าต้องแก้อะไร<textarea class="in" id="note" maxlength="300"></textarea></label><div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">ส่งกลับ</button></div>', function (m, close) {
+        KC.$('#go', m).onclick = function () { close(); run(KC.$('#note', m).value); };
+      });
+    };
+  });
+}
+
+function setStatus(status, btn) {
+  KC.busy(btn, function () { return KC.api('homeworkStatus', { hwId: S.sel, status: status }); }, 'บันทึกแล้ว').then(function () { load(true); }, function () {});
+}
+
+function form(x) {
+  var periods = S.tt.periods.map(function (p) { return '<option value="' + p.period + '"' + (String(x.period) === String(p.period) ? ' selected' : '') + '>' + E((p.label || 'คาบ ' + p.period) + ' · ' + p.start) + '</option>'; }).join('');
+  var subs = S.subjects.map(function (s) { return '<option value="' + E(s.subjectId) + '"' + (x.subjectId === s.subjectId ? ' selected' : '') + '>' + E(s.code + ' ' + s.name) + '</option>'; }).join('');
+  KC.modal('<h2>' + (x.hwId ? 'แก้ไขการบ้าน' : 'เพิ่มการบ้าน') + '</h2><form class="stack" id="hf">' +
+    '<label class="f">วิชา<select class="in" name="subjectId" required><option value="">เลือกวิชา</option>' + subs + '</select></label>' +
+    '<div class="grid2"><label class="f">วันที่สั่ง<input class="in" type="date" name="date" required value="' + E(x.date || TODAY) + '"></label><label class="f">คาบ<select class="in" name="period"><option value="">ไม่ระบุ</option>' + periods + '</select></label></div>' +
+    '<label class="f">ชื่องาน<input class="in" name="title" required maxlength="200" value="' + E(x.title) + '" placeholder="เช่น แบบฝึกหัด 2.3"></label>' +
+    '<label class="f">รายละเอียด<textarea class="in" name="detail" maxlength="1000" placeholder="เช่น ทำข้อ 1–15 หน้า 48 ลงสมุด">' + E(x.detail) + '</textarea></label>' +
+    '<label class="f">กำหนดส่ง<input class="in" type="date" name="dueDate" required value="' + E(x.dueDate || KC.addDays(TODAY, 1)) + '"></label>' +
+    '<label class="f">รูปกระดาน (ถ้ามี)<input class="in" type="file" accept="image/*" multiple id="ph"></label>' +
+    '<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="hfGo">บันทึก</button></div></form>',
+    function (m, close) {
+      KC.$('#hf', m).onsubmit = function (e) {
+        e.preventDefault();
+        var body = { hwId: x.hwId || '' };
+        new FormData(e.target).forEach(function (v, k) { if (typeof v === 'string') body[k] = v; });
+        var files = Array.prototype.slice.call(KC.$('#ph', m).files || []);
+        KC.busy(KC.$('#hfGo', m), function () {
+          return Promise.all(files.map(function (f) { return KC.readFile(f, 1600); })).then(function (photos) {
+            body.photos = photos; return KC.api('homeworkSave', body);
+          });
+        }, 'บันทึกการบ้านแล้ว').then(function (r) { close(); S.sel = r.homework.hwId; history.replaceState(null, '', 'homework.html'); load(true); }, function () {});
+      };
+    });
+}
+
+load();
+</script>
+</body>
+</html>

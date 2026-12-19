@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — นักเรียนและผู้ปกครอง</title>
+<script src="assets/qrcode-generator.min.js"></script>
+</head>
+<body>
+<main class="wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('teacher');
+KC.teacherNav('students');
+var E = KC.esc, app = KC.$('#app');
+var S = { list: [], sel: KC.param('id'), q: '', className: '' };
+
+function load() {
+  return KC.api('studentsList').then(function (r) {
+    S.list = r.students; S.className = r.className; KC.setTerm(r.term); render();
+  }).catch(function (e) { KC.fail(app, e); });
+}
+
+function render() {
+  var active = S.list.filter(function (s) { return s.status !== 'moved'; });
+  var h = '<div class="between"><div><h1>นักเรียนและผู้ปกครอง</h1><div class="small muted">' + E(S.className) + ' · ' + active.length + ' คน · ข้อมูลนี้ครูเห็นคนเดียว</div></div>' +
+    '<div class="row"><button class="btn" id="import">นำเข้าจาก Excel</button><button class="btn" id="cards">พิมพ์บัตรผู้ปกครองทั้งห้อง</button><button class="btn primary" id="add">+ เพิ่มนักเรียน</button></div></div>';
+  h += '<div class="cols"><div class="main card flush"><div style="padding:12px"><input class="in" id="q" placeholder="ค้นหาชื่อ ชื่อเล่น หรือเลขประจำตัว" value="' + E(S.q) + '" aria-label="ค้นหานักเรียน"></div>' +
+    '<table class="tbl"><thead><tr><th>เลขที่</th><th>นักเรียน</th><th>ผู้ปกครอง</th><th>บัญชี</th></tr></thead><tbody>';
+  var q = S.q.toLowerCase();
+  var rows = S.list.filter(function (s) { return !q || (s.name + ' ' + s.nickname + ' ' + s.studentId).toLowerCase().indexOf(q) >= 0; });
+  if (!rows.length) h += '<tr><td colspan="4" class="empty">' + (S.list.length ? 'ไม่พบนักเรียน' : 'ยังไม่มีนักเรียน เริ่มจาก "นำเข้าจาก Excel" หรือ "+ เพิ่มนักเรียน"') + '</td></tr>';
+  rows.forEach(function (s) {
+    var p = s.parents[0];
+    h += '<tr class="click' + (s.studentId === S.sel ? ' sel' : '') + '" data-id="' + E(s.studentId) + '" tabindex="0" style="' + (s.status === 'moved' ? 'opacity:.5' : '') + '"><td>' + E(s.no) + '</td>' +
+      '<td><div class="t1">' + E(s.name) + (s.isRep ? ' <span class="chip info">หัวหน้าห้อง</span>' : '') + (s.status === 'moved' ? ' <span class="chip grey">ย้ายออก</span>' : '') + '</div><div class="t2">' + E((s.nickname || '') + ' · ' + s.studentId) + '</div></td>' +
+      '<td>' + (p ? '<div>' + E(p.name) + '</div><div class="t2">' + E(p.relation + ' · ' + p.phone) + '</div>' : '<span class="t2">—</span>') + '</td>' +
+      '<td class="small">' + (s.email ? '<span class="chip ok">นักเรียนเข้าได้</span>' : '<span class="chip grey">ยังไม่มีอีเมล</span>') + '<div style="margin-top:3px">' + (s.parentAccess ? (s.parentAccess.lastLoginAt ? '<span class="chip ok">ผู้ปกครองเข้าแล้ว</span>' : '<span class="chip info">มีรหัสแล้ว</span>') : '<span class="chip grey">ยังไม่ออกรหัส</span>') + '</div></td></tr>';
+  });
+  h += '</tbody></table></div><div class="side" id="panel"></div></div>';
+  app.innerHTML = h;
+  KC.$('#q').oninput = function (e) { S.q = e.target.value; var pos = e.target.selectionStart; render(); var q = KC.$('#q'); q.focus(); q.setSelectionRange(pos, pos); };
+  KC.$('#add').onclick = function () { studentForm({ status: 'active' }); };
+  KC.$('#import').onclick = importForm;
+  KC.$('#cards').onclick = function () { printCards(null); };
+  KC.$$('[data-id]').forEach(function (tr) { tr.onclick = function () { S.sel = tr.dataset.id; render(); }; tr.onkeydown = function (e) { if (e.key === 'Enter') tr.click(); }; });
+  panel();
+}
+
+function panel() {
+  var s = S.list.find(function (x) { return x.studentId === S.sel; }), el = KC.$('#panel');
+  if (!s) { el.innerHTML = '<div class="card small muted">เลือกนักเรียนเพื่อดูข้อมูล ผู้ปกครอง และการเข้าระบบ</div>'; return; }
+  var h = '<div class="card stack"><div class="row" style="flex-wrap:nowrap"><span class="avatar" style="width:52px;height:52px;border-radius:26px;font-size:15px">' + E(s.nickname || KC.initial(s.name)) + '</span><div class="grow"><h2>' + E(s.name) + '</h2><div class="t2">เลขที่ ' + E(s.no) + ' · ' + E(s.studentId) + '</div></div><button class="btn sm" id="edit">แก้ไข</button></div>';
+  h += '<div><b class="small" style="color:#1d4ed8">ข้อมูลนักเรียน</b><div class="grid2 small" style="margin-top:6px">' +
+    kv('อีเมลโรงเรียน', s.email) + kv('เบอร์โทร', s.phone) + kv('วันเกิด', s.birthDate ? KC.fmtDate(s.birthDate) + ' ' + (Number(s.birthDate.slice(0, 4)) + 543) : '') + kv('กรุ๊ปเลือด', s.bloodGroup) +
+    kv('โรคประจำตัว / แพ้', s.health) + kv('การเดินทาง', s.travel) + '</div>' + (s.address ? '<div class="small" style="margin-top:6px"><span class="muted">ที่อยู่</span><br>' + E(s.address) + '</div>' : '') + '</div>';
+  h += '<div><div class="between"><b class="small" style="color:#1d4ed8">ผู้ปกครองและการติดต่อ</b><button class="btn sm soft" id="addP">+ เพิ่ม</button></div><div class="stack" style="gap:8px;margin-top:6px">';
+  if (!s.parents.length) h += '<div class="small muted">ยังไม่มีข้อมูลผู้ปกครอง</div>';
+  s.parents.forEach(function (p) {
+    h += '<div class="row" style="flex-wrap:nowrap;background:#f8fafc;border-radius:12px;padding:10px 12px"><div class="grow"><div class="t1">' + E(p.name) + (p.relation ? ' · ' + E(p.relation) : '') + '</div><div class="t2">' + E([p.phone, p.lineId ? 'LINE: ' + p.lineId : '', p.note].filter(String).join(' · ')) + '</div></div>' +
+      (p.phone ? '<a class="btn sm primary" href="tel:' + E(String(p.phone).replace(/[^\d+]/g, '')) + '">โทร</a>' : '') + '<button class="btn sm" data-ep="' + E(p.parentId) + '">แก้ไข</button></div>';
+  });
+  h += '</div></div>';
+  h += '<div><b class="small" style="color:#1d4ed8">การเข้าระบบของผู้ปกครอง</b><div class="banner info" style="margin-top:6px">' +
+    (s.parentAccess ? 'ออกรหัสเมื่อ ' + KC.fmtDate(s.parentAccess.issuedAt) + (s.parentAccess.lastLoginAt ? ' · เข้าล่าสุด ' + KC.fmtDate(s.parentAccess.lastLoginAt) + ' (' + s.parentAccess.loginCount + ' ครั้ง)' : ' · ยังไม่ได้เข้าระบบ') : 'ยังไม่ได้ออกรหัสผู้ปกครอง') +
+    '<div class="small" style="margin-top:4px">ระบบเก็บรหัสแบบเข้ารหัส ครูดูรหัสเดิมไม่ได้ ถ้าผู้ปกครองลืม ให้ออกรหัสใหม่</div></div>' +
+    '<button class="btn primary block" style="margin-top:8px" id="code">' + (s.parentAccess ? 'ออกรหัสใหม่และพิมพ์บัตร' : 'ออกรหัสและพิมพ์บัตรผู้ปกครอง') + '</button></div>';
+  if (s.note) h += '<div><b class="small" style="color:#1d4ed8">บันทึกของครู</b><div class="small" style="white-space:pre-wrap">' + E(s.note) + '</div></div>';
+  h += '</div>';
+  el.innerHTML = h;
+  KC.$('#edit', el).onclick = function () { studentForm(s); };
+  KC.$('#addP', el).onclick = function () { parentForm({ studentId: s.studentId }); };
+  KC.$$('[data-ep]', el).forEach(function (b) { b.onclick = function () { parentForm(s.parents.find(function (p) { return p.parentId === b.dataset.ep; })); }; });
+  KC.$('#code', el).onclick = function () {
+    var go = function () {
+      KC.busy(KC.$('#code', el), function () { return KC.api('parentCodeIssue', { studentId: s.studentId }); }).then(function (r) { printCards([{ s: s, code: r.code }]); load(); }, function () {});
+    };
+    if (!s.parentAccess) return go();
+    KC.modal('<h2>ออกรหัสใหม่?</h2><div class="small muted">รหัสเดิมและทุกเครื่องที่ผู้ปกครองเข้าด้วยรหัสเดิมจะใช้ไม่ได้ทันที</div><div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="yes">ออกรหัสใหม่</button></div>', function (m, close) { KC.$('#yes', m).onclick = function () { close(); go(); }; });
+  };
+}
+function kv(k, v) { return '<div><div class="muted">' + E(k) + '</div>' + (v ? E(v) : '—') + '</div>'; }
+
+function studentForm(s) {
+  var f = function (name, label, attrs) { return '<label class="f">' + label + '<input class="in" name="' + name + '" value="' + E(s[name]) + '" ' + (attrs || '') + '></label>'; };
+  KC.modal('<h2>' + (s.studentId ? 'แก้ไขข้อมูลนักเรียน' : 'เพิ่มนักเรียน') + '</h2><form class="stack" id="sf">' +
+    '<div class="grid2">' + f('studentId', 'เลขประจำตัว', 'required inputmode="numeric"' + (s.studentId ? ' readonly' : '')) + f('no', 'เลขที่', 'inputmode="numeric"') + '</div>' +
+    '<div class="grid3">' + f('prefix', 'คำนำหน้า', 'placeholder="ด.ญ."') + f('firstName', 'ชื่อ', 'required') + f('lastName', 'นามสกุล') + '</div>' +
+    '<div class="grid2">' + f('nickname', 'ชื่อเล่น') + f('phone', 'เบอร์โทร', 'inputmode="tel"') + '</div>' +
+    f('email', 'อีเมลโรงเรียน (ใช้เข้าระบบ)', 'type="email"') +
+    '<div class="grid3">' + f('birthDate', 'วันเกิด', 'type="date"') + f('bloodGroup', 'กรุ๊ปเลือด') + f('travel', 'การเดินทาง') + '</div>' +
+    f('health', 'โรคประจำตัว / แพ้') + f('address', 'ที่อยู่') +
+    '<label class="f">บันทึกของครู<textarea class="in" name="note" maxlength="500">' + E(s.note) + '</textarea></label>' +
+    '<label class="row small" style="gap:8px"><input type="checkbox" name="isRep" ' + (s.isRep ? 'checked' : '') + ' style="width:20px;height:20px"> เป็นหัวหน้าห้อง / ตัวแทนบันทึกการบ้านรายวัน</label>' +
+    '<div class="between">' + (s.studentId && s.status !== 'moved' ? '<button type="button" class="btn danger" id="move">ย้ายออกจากห้อง</button>' : '<span></span>') +
+    '<div class="row"><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">บันทึก</button></div></div></form>',
+    function (m, close) {
+      KC.$('#sf', m).onsubmit = function (e) {
+        e.preventDefault();
+        var body = Object.assign({}, s); new FormData(e.target).forEach(function (v, k) { body[k] = v; }); body.isRep = !!KC.$('[name=isRep]', m).checked;
+        KC.busy(KC.$('#go', m), function () { return KC.api('studentSave', { student: body }); }, 'บันทึกแล้ว').then(function (r) { close(); S.sel = String(r.student.studentId); load(); }, function () {});
+      };
+      if (KC.$('#move', m)) KC.$('#move', m).onclick = function () {
+        if (!confirm('ย้าย ' + s.name + ' ออกจากห้อง? นักเรียนและผู้ปกครองจะเข้าระบบไม่ได้')) return;
+        KC.busy(KC.$('#move', m), function () { return KC.api('studentRemove', { studentId: s.studentId }); }, 'ย้ายออกแล้ว').then(function () { close(); load(); }, function () {});
+      };
+    });
+}
+
+function parentForm(p) {
+  var f = function (name, label, attrs) { return '<label class="f">' + label + '<input class="in" name="' + name + '" value="' + E(p[name]) + '" ' + (attrs || '') + '></label>'; };
+  KC.modal('<h2>' + (p.parentId ? 'แก้ไขผู้ปกครอง' : 'เพิ่มผู้ปกครอง') + '</h2><form class="stack" id="pf">' + f('name', 'ชื่อ-นามสกุล', 'required') +
+    '<div class="grid2">' + f('relation', 'ความเกี่ยวข้อง', 'placeholder="แม่ / พ่อ / ลุง"') + f('phone', 'เบอร์โทร', 'inputmode="tel"') + '</div>' +
+    '<div class="grid2">' + f('lineId', 'LINE ID (ไว้ติดต่อ)') + f('note', 'หมายเหตุ', 'placeholder="เช่น ทำงานต่างจังหวัด"') + '</div>' +
+    '<div class="between">' + (p.parentId ? '<button type="button" class="btn danger" id="del">ลบ</button>' : '<span></span>') + '<div class="row"><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">บันทึก</button></div></div></form>',
+    function (m, close) {
+      KC.$('#pf', m).onsubmit = function (e) {
+        e.preventDefault();
+        var body = Object.assign({}, p); new FormData(e.target).forEach(function (v, k) { body[k] = v; });
+        KC.busy(KC.$('#go', m), function () { return KC.api('parentSave', { parent: body }); }, 'บันทึกแล้ว').then(function () { close(); load(); }, function () {});
+      };
+      if (KC.$('#del', m)) KC.$('#del', m).onclick = function () { KC.busy(KC.$('#del', m), function () { return KC.api('parentDelete', { parentId: p.parentId }); }, 'ลบแล้ว').then(function () { close(); load(); }, function () {}); };
+    });
+}
+
+var COLS = ['studentId', 'no', 'prefix', 'firstName', 'lastName', 'nickname', 'email', 'parentName', 'parentRelation', 'parentPhone'];
+function importForm() {
+  KC.modal('<h2>นำเข้านักเรียนจาก Excel / Google Sheets</h2><div class="small muted">คัดลอกตารางมาวาง (ไม่ต้องมีหัวตาราง) เรียงคอลัมน์ดังนี้:<br><b>เลขประจำตัว · เลขที่ · คำนำหน้า · ชื่อ · นามสกุล · ชื่อเล่น · อีเมลโรงเรียน · ชื่อผู้ปกครอง · ความเกี่ยวข้อง · เบอร์ผู้ปกครอง</b><br>คนที่มีเลขประจำตัวอยู่แล้วจะถูกอัปเดต</div>' +
+    '<textarea class="in" id="tsv" style="min-height:200px;font-family:monospace;font-size:13px" placeholder="669014&#9;3&#9;ด.ญ.&#9;ชนนันท์&#9;พงษ์ไพร&#9;ปราง&#9;prang@bp-school.ac.th&#9;นายประเสริฐ พงษ์ไพร&#9;ลุง&#9;0943822794"></textarea><div id="prev" class="small muted"></div>' +
+    '<div class="row" style="justify-content:flex-end"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="go">นำเข้า</button></div>', function (m, close) {
+      var parse = function () {
+        return KC.$('#tsv', m).value.split(/\r?\n/).map(function (l) { return l.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/); })
+          .filter(function (c) { return c.join('').trim() && /\d/.test(c[0]); })
+          .map(function (c) { var o = {}; COLS.forEach(function (k, i) { o[k] = String(c[i] || '').replace(/^"|"$/g, '').trim(); }); return o; });
+      };
+      KC.$('#tsv', m).oninput = function () { var r = parse(); KC.$('#prev', m).textContent = r.length ? 'พบ ' + r.length + ' คน เช่น ' + r.slice(0, 3).map(function (x) { return x.firstName; }).join(', ') : ''; };
+      KC.$('#go', m).onclick = function () {
+        var rows = parse();
+        if (!rows.length) return KC.toast('ยังไม่มีข้อมูลที่อ่านได้', true);
+        KC.busy(KC.$('#go', m), function () { return KC.api('studentsImport', { rows: rows }); }).then(function (r) {
+          close(); KC.toast('เพิ่ม ' + r.added + ' คน อัปเดต ' + r.updated + ' คน');
+          if (r.errors.length) KC.modal('<h2>บางแถวนำเข้าไม่ได้</h2><div class="small">' + r.errors.map(E).join('<br>') + '</div><button class="btn" data-close>ปิด</button>');
+          load();
+        }, function () {});
+      };
+    });
+}
+
+// บัตรผู้ปกครอง: list = [{s, code}] ; null = ออกรหัสใหม่ให้ทุกคนที่ยังไม่มีรหัส
+function printCards(list) {
+  if (!list) {
+    var need = S.list.filter(function (s) { return s.status !== 'moved' && !s.parentAccess; });
+    if (!need.length) return KC.toast('ทุกคนมีรหัสแล้ว ถ้าต้องการบัตรใหม่ ให้ออกรหัสใหม่รายคน', true);
+    if (!confirm('ออกรหัสผู้ปกครองให้นักเรียน ' + need.length + ' คนที่ยังไม่มีรหัส แล้วพิมพ์บัตร?')) return;
+    var out = [];
+    return need.reduce(function (p, s) { return p.then(function () { return KC.api('parentCodeIssue', { studentId: s.studentId }).then(function (r) { out.push({ s: s, code: r.code }); }); }); }, Promise.resolve())
+      .then(function () { printCards(out); load(); }, function (e) { KC.toast(e.message, true); });
+  }
+  var base = KC.baseUrl() + 'index.html';
+  var cards = list.map(function (c) {
+    var url = base + '?sid=' + encodeURIComponent(c.s.studentId) + '#c=' + c.code;
+    return '<div class="pcard"><div class="pcard-h">' + KC.LOGO + '<b>คุณแคร์ · บัตรผู้ปกครอง</b></div><div class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:12px">' + KC.qrSvg(url, 110) +
+      '<div class="small"><div><b>' + E(c.s.name) + '</b></div><div>' + E(S.className) + ' เลขที่ ' + E(c.s.no) + '</div><div style="margin-top:6px">เลขประจำตัว <b>' + E(c.s.studentId) + '</b></div><div>รหัสผู้ปกครอง <b style="font-size:18px;letter-spacing:2px">' + c.code + '</b></div></div></div>' +
+      '<div class="t2">สแกน QR หรือเปิด ' + E(base.replace(/^https?:\/\//, '')) + ' แล้วใส่เลขประจำตัวและรหัส · เก็บบัตรนี้ไว้เป็นความลับ</div></div>';
+  }).join('');
+  var w = window.open('', '_blank');
+  if (!w) return KC.modal('<h2>รหัสผู้ปกครอง</h2>' + list.map(function (c) { return '<div>' + E(c.s.name) + ': <b>' + c.code + '</b></div>'; }).join('') + '<div class="small muted">เบราว์เซอร์บล็อกหน้าต่างพิมพ์ จดรหัสนี้ไว้ ระบบจะไม่แสดงรหัสอีก</div><button class="btn" data-close>ปิด</button>');
+  w.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><title>บัตรผู้ปกครอง</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="' + KC.baseUrl() + 'kc.css">' +
+    '<style>body{background:#fff;padding:16px}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.pcard{border:1.5px dashed #93c5fd;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;break-inside:avoid}.pcard-h{display:flex;align-items:center;gap:8px;color:#1d4ed8}.pcard-h svg{width:24px;height:24px}</style></head><body>' +
+    '<div class="noprint banner warn" style="margin-bottom:12px">ระบบจะไม่แสดงรหัสเหล่านี้อีก พิมพ์หรือบันทึกเป็น PDF ก่อนปิดหน้านี้ <button class="btn sm primary" onclick="print()">พิมพ์</button></div><div class="cards">' + cards + '</div></body></html>');
+  w.document.close();
+}
+
+load();
+</script>
+</body>
+</html>

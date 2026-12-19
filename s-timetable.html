@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — ตารางเรียน</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-timetable');
+var ACTION = 'sDay', HINT = 'แตะการบ้านเพื่อส่งหลักฐาน';
+function LINK(x) { return '<a class="btn sm primary" href="s-submit.html?hw=' + encodeURIComponent(x.hwId) + '">' + (x.state === 'confirmed' || x.state === 'submitted' ? 'ดูหลักฐาน' : 'ส่งหลักฐาน') + '</a>'; }
+
+var E = KC.esc, app = KC.$('#app');
+var date = KC.param('date') || KC.today();
+if (KC.dow(date) >= 6) date = KC.addDays(date, 8 - KC.dow(date));
+function load() {
+  KC.api(ACTION, { date: date }).then(function (r) { render(r.periods); }).catch(function (e) { KC.fail(app, e); });
+}
+function render(periods) {
+  var mon = KC.addDays(date, 1 - KC.dow(date));
+  var h = '<div><h1>ตารางเรียน</h1><div class="small muted">' + E(HINT) + '</div></div><div class="grid3" style="grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">';
+  for (var i = 0; i < 5; i++) {
+    var d = KC.addDays(mon, i), on = d === date;
+    h += '<button class="btn" data-d="' + d + '" style="flex-direction:column;gap:0;min-height:56px;padding:0;' + (on ? 'background:#1d4ed8;color:#fff;border:none' : '') + '"><span class="small">' + ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.'][i] + '</span><b style="font-size:17px">' + Number(d.slice(8)) + '</b></button>';
+  }
+  h += '</div><div class="row" style="justify-content:space-between"><button class="btn sm" data-d="' + KC.addDays(mon, -7) + '">‹ สัปดาห์ก่อน</button><button class="btn sm" data-d="' + KC.addDays(mon, 7) + '">สัปดาห์ถัดไป ›</button></div>';
+  var rec = periods.filter(function (p) { return p.recorded; }).length;
+  h += '<div class="banner info">หัวหน้าห้องบันทึกการบ้านวันนี้แล้ว ' + rec + ' จาก ' + periods.length + ' คาบ</div>';
+  if (!periods.length) h += '<div class="card empty">ไม่มีคาบเรียนในวันนี้</div>';
+  periods.forEach(function (p) {
+    h += '<div class="row" style="flex-wrap:nowrap;align-items:stretch;gap:10px"><div style="flex:none;width:46px;text-align:right;padding-top:10px"><b class="small">' + E(p.start) + '</b><div class="t2">' + (p.period === 0 ? 'HR' : 'คาบ ' + p.period) + '</div></div>' +
+      '<div style="flex:1;min-width:0;border-radius:12px;padding:10px 12px;background:' + E(p.color || '#dbeafe') + ';display:flex;flex-direction:column;gap:6px"><div><div class="small" style="font-weight:700;opacity:.85">' + E(p.code) + '</div><b>' + E(p.name) + '</b><div class="small">' + E([p.room, p.teacherName].filter(String).join(' · ')) + '</div></div>';
+    p.homework.forEach(function (x) {
+      h += '<div style="background:#fff;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px"><div class="t1">' + E(x.title) + ' · ส่ง ' + KC.fmtDate(x.dueDate) + '</div><div class="between">' + KC.stateChip(x.state, x.status === 'pending' ? 'รอครูยืนยัน' : x.stateLabel) + LINK(x) + '</div></div>';
+    });
+    if (p.noHomework) h += '<div class="small" style="opacity:.8">คาบนี้ไม่มีการบ้าน</div>';
+    h += '</div></div>';
+  });
+  app.innerHTML = h;
+  KC.$$('[data-d]').forEach(function (b) { b.onclick = function () { date = b.dataset.d; history.replaceState(null, '', '?date=' + date); load(); }; });
+}
+load();
+</script>
+</body>
+</html>

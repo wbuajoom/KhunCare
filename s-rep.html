@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — บันทึกการบ้านประจำวัน</title>
+</head>
+<body>
+<main class="m-wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('student');
+KC.mobileTop('student'); KC.pillNav('student', 's-more');
+var E = KC.esc, app = KC.$('#app'), date = KC.param('date') || KC.today(), periods = [], open = null;
+if (!me.isRep) { app.innerHTML = '<div class="card empty">หน้านี้สำหรับหัวหน้าห้องหรือตัวแทนที่ครูกำหนดเท่านั้น</div>'; throw new Error('not rep'); }
+function load() { KC.api('repDay', { date: date }).then(function (r) { periods = r.periods; render(); }).catch(function (e) { KC.fail(app, e); }); }
+function render() {
+  var rec = periods.filter(function (p) { return p.recorded; }).length;
+  var h = '<div class="hero"><span class="chip" style="background:rgba(255,255,255,.2);color:#fff">หัวหน้าห้อง · ' + E(me.nickname || me.name) + '</span><div style="font-size:20px;font-weight:800;margin-top:6px">บันทึกการบ้านประจำวัน</div>' +
+    '<div class="sub">' + KC.fmtDate(date, true) + ' · บันทึกแล้ว ' + rec + ' จาก ' + periods.length + ' คาบ</div><div style="height:6px;border-radius:3px;background:rgba(255,255,255,.25);margin-top:8px"><div style="height:100%;border-radius:3px;background:#fff;width:' + (periods.length ? Math.round(100 * rec / periods.length) : 0) + '%"></div></div></div>';
+  h += '<div class="row" style="justify-content:space-between"><button class="btn sm" id="prev">‹ วันก่อน</button><input class="in" type="date" id="pick" value="' + date + '" style="width:auto;min-height:36px"><button class="btn sm" id="next">วันถัดไป ›</button></div>';
+  if (!periods.length) h += '<div class="card empty">ไม่มีคาบเรียนในวันนี้</div>';
+  periods.forEach(function (p) {
+    var chip = p.homework.length ? (p.homework.every(function (x) { return x.status === 'confirmed'; }) ? '<span class="chip ok">ครูยืนยันแล้ว</span>' : '<span class="chip warn">รอครูยืนยัน</span>') : p.noHomework ? '<span class="chip grey">ไม่มีการบ้าน</span>' : '<span class="chip bad">ยังไม่บันทึก</span>';
+    h += '<div class="card stack" style="gap:8px"><div class="row" style="flex-wrap:nowrap">' + KC.subjectBadge(p.code, p.name, p.color) + '<div class="grow"><div class="t1">' + E(p.name) + '</div><div class="t2">' + (p.period === 0 ? 'โฮมรูม' : 'คาบ ' + p.period) + ' · ' + E(p.teacherName) + '</div></div>' + chip + '</div>';
+    p.homework.forEach(function (x) {
+      h += '<div style="background:#f8fafc;border-radius:10px;padding:8px 10px" class="between"><div><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.detail) + ' · ส่ง ' + KC.fmtDate(x.dueDate) + '</div></div>' + (x.status === 'pending' ? '<button class="btn sm" data-del="' + E(x.hwId) + '">ลบ</button>' : '') + '</div>';
+    });
+    if (open === p.period) {
+      h += '<form class="stack" data-form="' + p.period + '" style="gap:8px"><label class="f">การบ้านที่ครูสั่ง<input class="in" name="title" required maxlength="200" placeholder="เช่น แบบฝึกหัด 2.3"></label><label class="f">รายละเอียด<textarea class="in" name="detail" maxlength="1000" placeholder="เช่น ทำข้อ 1–15 หน้า 48 ลงสมุด"></textarea></label>' +
+        '<div class="grid2"><label class="f">กำหนดส่ง<input class="in" type="date" name="dueDate" required value="' + KC.addDays(date, 1) + '"></label><label class="f">รูปกระดาน<input class="in" type="file" accept="image/*" capture="environment" name="ph" style="padding:8px 6px"></label></div>' +
+        '<div class="grid2"><button type="button" class="btn" data-cancel>ยกเลิก</button><button class="btn primary">ส่งให้ครูยืนยัน</button></div></form>';
+    } else if (!p.recorded) {
+      h += '<div class="grid2"><button class="btn" data-none="' + p.period + '" data-subj="' + E(p.subjectId) + '">คาบนี้ไม่มีการบ้าน</button><button class="btn primary" data-open="' + p.period + '">+ บันทึกการบ้าน</button></div>';
+    } else {
+      h += '<button class="btn soft" data-open="' + p.period + '">+ เพิ่มอีกงาน</button>';
+    }
+    h += '</div>';
+  });
+  h += '<div class="small muted">การบ้านที่บันทึกจะขึ้นในตารางเรียนของทุกคนทันที พร้อมป้าย "รอครูยืนยัน" จนกว่าครูผู้สอนจะยืนยัน</div>';
+  app.innerHTML = h;
+  KC.$('#prev').onclick = function () { date = KC.addDays(date, -1); load(); };
+  KC.$('#next').onclick = function () { date = KC.addDays(date, 1); load(); };
+  KC.$('#pick').onchange = function (e) { if (e.target.value) { date = e.target.value; load(); } };
+  KC.$$('[data-open]').forEach(function (b) { b.onclick = function () { open = Number(b.dataset.open); render(); }; });
+  KC.$$('[data-cancel]').forEach(function (b) { b.onclick = function () { open = null; render(); }; });
+  KC.$$('[data-none]').forEach(function (b) { b.onclick = function () { KC.busy(b, function () { return KC.api('repSave', { subjectId: b.dataset.subj, date: date, period: Number(b.dataset.none), noHomework: true }); }, 'บันทึกแล้ว').then(load, function () {}); }; });
+  KC.$$('[data-del]').forEach(function (b) { b.onclick = function () { KC.busy(b, function () { return KC.api('repDelete', { hwId: b.dataset.del }); }, 'ลบแล้ว').then(load, function () {}); }; });
+  KC.$$('[data-form]').forEach(function (f) {
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var p = periods.find(function (x) { return x.period === Number(f.dataset.form); });
+      var file = f.ph.files[0], btn = KC.$('button.primary', f);
+      KC.busy(btn, function () {
+        return (file ? KC.readFile(file, 1600) : Promise.resolve(null)).then(function (ph) {
+          return KC.api('repSave', { subjectId: p.subjectId, date: date, period: p.period, title: f.title.value, detail: f.detail.value, dueDate: f.dueDate.value, photos: ph ? [ph] : [] });
+        });
+      }, 'บันทึกแล้ว รอครูยืนยัน').then(function () { open = null; load(); }, function () {});
+    };
+  });
+}
+load();
+</script>
+</body>
+</html>

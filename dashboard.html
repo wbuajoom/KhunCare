@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kc.css">
+<script src="kc-config.js"></script>
+<script src="kc-demo-loader.js"></script>
+<script src="kc.js"></script>
+<title>คุณแคร์ — ภาพรวม</title>
+</head>
+<body>
+<main class="wrap" id="app"><div class="loading">กำลังโหลด…</div></main>
+<script>
+var me = KC.guard('teacher');
+KC.teacherNav('dashboard');
+var E = KC.esc, app = KC.$('#app');
+
+KC.api('dashboard').then(function (d) {
+  KC.setTerm(d.term);
+  var c = d.counts;
+  var h = '';
+  h += '<div class="between"><div><div class="muted small">' + E(d.className) + ' · ' + KC.fmtDate(d.today, true) + '</div><h1>สวัสดี ' + E(me.name) + '</h1></div>' +
+       '<div class="row"><a class="btn" href="students.html">นักเรียน ' + c.students + ' คน</a><a class="btn primary" href="homework.html?new=1">+ เพิ่มการบ้าน</a></div></div>';
+
+  h += '<div class="hero"><div class="between"><div><div class="sub">วันนี้</div><div style="font-size:22px;font-weight:800">หัวหน้าห้องบันทึกการบ้านแล้ว ' + d.todayRecorded + '/' + d.todayPeriods + ' คาบ</div></div>' +
+       '<a class="btn" style="background:#fff;color:#1d4ed8;border:none" href="timetable.html">ดูตารางเรียนวันนี้</a></div></div>';
+
+  h += '<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">' +
+       kpi(c.pendingConfirm, 'รอครูผู้สอนยืนยันการบ้าน', c.pendingConfirm ? 'color:#92400e' : '') +
+       kpi(c.waitingReview, 'หลักฐานรอตรวจ', c.waitingReview ? 'color:#92400e' : '') +
+       kpi(c.overdueStudents, 'นักเรียนที่ค้างส่งงาน', c.overdueStudents ? 'color:#b91c1c' : '') +
+       kpi(c.parentsLinked + '/' + c.students, 'ผู้ปกครองที่เข้าระบบแล้ว', '') + '</div>';
+
+  h += '<div class="cols"><div class="main stack">';
+  h += '<div class="card"><div class="between"><h2>การบ้านที่ใกล้ครบกำหนด</h2><a class="small" style="color:#1d4ed8;font-weight:600" href="homework.html">ดูทั้งหมด</a></div><div class="list">';
+  if (!d.dueSoon.length) h += '<div class="empty">ยังไม่มีการบ้านที่ใกล้ครบกำหนด</div>';
+  d.dueSoon.forEach(function (x) {
+    var pct = x.total ? Math.round(100 * x.submitted / x.total) : 0;
+    h += '<a class="item" href="homework.html?hw=' + encodeURIComponent(x.hwId) + '">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) +
+      '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectCode + ' ' + x.subjectName) + ' · ส่ง ' + KC.fmtDate(x.dueDate, true) + '</div>' +
+      '<div style="height:6px;border-radius:3px;background:#e2e8f0;margin-top:6px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:#1d4ed8"></div></div></div>' +
+      '<div style="text-align:right;min-width:64px"><b>' + x.submitted + '/' + x.total + '</b><div class="t2">ส่งแล้ว</div>' + (x.status === 'pending' ? '<span class="chip warn">รอยืนยัน</span>' : '') + '</div></a>';
+  });
+  h += '</div></div>';
+
+  h += '<div class="card"><h2>รอครูผู้สอนยืนยัน</h2><div class="t2" style="margin-bottom:4px">หัวหน้าห้องบันทึกแล้ว ส่งลิงก์ให้ครูผู้สอนกดยืนยัน หรือยืนยันแทนได้ในสมุดการบ้าน</div><div class="list">';
+  if (!d.pending.length) h += '<div class="empty">ไม่มีรายการรอยืนยัน</div>';
+  d.pending.forEach(function (x) {
+    h += '<a class="item" href="homework.html?hw=' + encodeURIComponent(x.hwId) + '">' + KC.subjectBadge(x.subjectCode, x.subjectName, x.color) +
+      '<div class="grow"><div class="t1">' + E(x.title) + '</div><div class="t2">' + E(x.subjectName + ' · ' + x.teacherName) + ' · บันทึกโดย ' + E(x.createdByName) + '</div></div><span class="chip warn">รอยืนยัน</span></a>';
+  });
+  h += '</div></div></div>';
+
+  h += '<div class="side stack"><div class="card"><h2>นักเรียนที่ควรดูแล</h2><div class="t2">ค้างส่งการบ้านที่เลยกำหนด</div><div class="list">';
+  if (!d.overdue.length) h += '<div class="empty">ไม่มีนักเรียนค้างส่ง</div>';
+  d.overdue.forEach(function (s) {
+    h += '<a class="item" href="students.html?id=' + encodeURIComponent(s.studentId) + '"><span class="avatar">' + E(s.nickname || KC.initial(s.name)) + '</span>' +
+      '<div class="grow"><div class="t1">' + E(s.name) + '</div><div class="t2">เลขที่ ' + E(s.no) + '</div></div><span class="chip bad">ค้าง ' + s.overdue + ' ชิ้น</span></a>';
+  });
+  h += '</div></div></div></div>';
+  app.innerHTML = h;
+}).catch(function (e) { KC.fail(app, e); });
+
+function kpi(v, label, style) {
+  return '<div class="kpi"><b style="' + style + '">' + E(v) + '</b><span class="small muted">' + E(label) + '</span></div>';
+}
+</script>
+</body>
+</html>
